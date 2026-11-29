@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import hashlib
 import statistics
 import subprocess
 import sys
@@ -38,15 +39,28 @@ AUDITS = {
 }
 
 
+def _audit_stamp() -> str:
+    h = hashlib.sha256()
+    for name, (script, _) in AUDITS.items():
+        st = (ROOT / script).stat()
+        h.update(f"{name}:{script}:{st.st_mtime_ns}:{st.st_size}".encode())
+    return h.hexdigest()[:16]
+
+
 def run_audits(refresh: bool = False) -> dict:
     EVAL.mkdir(parents=True, exist_ok=True)
+    stamp_path = EVAL / ".stamp"
+    want = _audit_stamp()
+    stale = (not stamp_path.exists()) or stamp_path.read_text().strip() != want
     out = {}
     for name, (script, jname) in AUDITS.items():
         jp = EVAL / jname
-        if refresh or not jp.exists():
+        if refresh or stale or not jp.exists():
             cmd = [sys.executable, str(ROOT / script), "--dir", str(ARCHIVE), "--json", str(jp)]
             subprocess.run(cmd, cwd=str(ROOT), check=True, capture_output=True, text=True)
         out[name] = json.loads(jp.read_text())
+    if refresh or stale:
+        stamp_path.write_text(want)
     return out
 
 
@@ -232,8 +246,8 @@ def main() -> None:
     o_ok = ob is None or ot is None or ot >= ob - 1.0
     add("对方三区触球占比 %", ob, ot, o_ok, "领土指标；top 基准 34–62%，我们 21%")
 
-    bb = bmed("metrics", "ball_own_third_pct")
-    bt = t["metrics"].get("ball_own_third_pct")
+    bb = bmed("ball_own_third_pct")
+    bt = t.get("ball_own_third_pct")
     b_ok = bb is None or bt is None or bt <= bb - 5.0
     add("球在己方三区时间 %（越低越好）", bb, bt, b_ok, "≤ baseline−5pp；top 基准 15–27%，我们 40%")
 
