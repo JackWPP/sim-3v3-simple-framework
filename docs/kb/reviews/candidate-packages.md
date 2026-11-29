@@ -102,3 +102,9 @@ single mechanism = space-kick only (details: `v47b-clean-spacekick.md` on branch
 - 验证：`tools/kick_plan_tests.py` 5/5、check_names/static_check 全绿、4 场官方回放 replay 门禁 4/4 PASS。
 - **队列位置：v4.11 之后、v4.13 之前**；主指标 `lost_per_touch`<25%、射门距离中位≤4m、≥7m 射门<20%。
 - 文档 `docs/kb/reviews/v417-clean-attack.md`；平台预置（非默认）见 §4 表。
+
+## 9. round 61 优先级修订（out-cost 力度分层）
+- 修正 our-side 过滤后重算：kick 力度 3.0–6.9 各桶 lost% 34–36% 基本持平；≥7 为 50%、<3 为 60%（n=10）。
+  → **力度软化（v4.17）不会自动降低丢球**；根因是「落点没有队友接应」。
+- 新顺序：**v4.13（retention：可被自家人接到）> v4.11（反抢）> v4.7b（A 类）> v4.17（合并测试）**。
+- 验收：`retained_per_touch` 1%→≥8%，`lost_per_touch` 33%→<25%；v4.17 若上，必须与 v4.13 一起 A/B（同一 treatment 组内允许两机制，但需单版本测试）。

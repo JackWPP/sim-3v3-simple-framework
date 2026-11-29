@@ -74,6 +74,47 @@ def zone_of(x: float) -> str:
     return "middle"
 
 
+def load_kick_sessions(dir_path: Path, uuid: str, our_side: str) -> list[dict]:
+    """(sid, start_t, end_t, power, direction, robot) for our kick sessions."""
+    sessions: dict[tuple[str, int], dict] = {}
+    for fn in sorted(glob.glob(str(dir_path / f"{uuid}*-segments" / "*.jsonl.gz"))):
+        try:
+            with gzip.open(fn, "rt") as fh:
+                for line in fh:
+                    fr = json.loads(line)
+                    t = float(fr.get("time", 0.0))
+                    ci = fr.get("commandIntents") or {}
+                    for rob in (ci.get("robots") or []):
+                        tid = int(rob.get("team_id") or 0)
+                        side = "home" if tid == 1 else "away"
+                        if side != our_side:
+                            continue
+                        kick = rob.get("kick") or {}
+                        if not kick.get("active"):
+                            continue
+                        sid = int(kick.get("session_id") or 0)
+                        if sid <= 0:
+                            continue
+                        key = (str(rob.get("robot_name")), sid)
+                        cur = sessions.get(key)
+                        if cur is None:
+                            sessions[key] = {
+                                "robot": str(rob.get("robot_name")),
+                                "session_id": sid,
+                                "start": t,
+                                "end": t,
+                                "power": float(kick.get("power") or 0.0),
+                                "direction": float(kick.get("direction") or 0.0),
+                            }
+                        else:
+                            cur["end"] = t
+                            cur["power"] = float(kick.get("power") or cur["power"])
+                            cur["direction"] = float(kick.get("direction") or cur["direction"])
+        except OSError:
+            continue
+    return sorted(sessions.values(), key=lambda r: r["start"])
+
+
 def analyze_match(dir_path: Path, uuid: str, team_name: str) -> list[dict]:
     detail = json.loads((dir_path / f"{uuid}.json").read_text())
     home_name = (detail.get("home_team") or {}).get("name")
@@ -82,6 +123,7 @@ def analyze_match(dir_path: Path, uuid: str, team_name: str) -> list[dict]:
     manifest = json.loads((dir_path / f"{uuid}-manifest.json").read_text())
     events = sorted(manifest.get("events") or [], key=lambda e: float(e.get("simTime") or 0.0))
     frames = load_ball_frames(dir_path, uuid)
+    kick_sessions = load_kick_sessions(dir_path, uuid, our_side)
 
     touches = [(float(e["simTime"]), e) for e in events if e.get("type") == "ball_touch"]
     setups = [(float(e["simTime"]), e) for e in events
@@ -129,9 +171,16 @@ def analyze_match(dir_path: Path, uuid: str, team_name: str) -> list[dict]:
                 opp_third += 1
                 if first_enter is None:
                     first_enter = tt - t
+        kick = next(
+            (k for k in kick_sessions
+             if k["start"] - 0.05 <= t <= k["end"] + 0.20),
+            None,
+        )
         rows.append({
             "t": t,
             "outcome": outcome,
+            "kick_power": (kick["power"] if kick else None),
+            "kick_direction": (kick["direction"] if kick else None),
             "restart": restart,
             "zone": zone,
             "ball": pos,
@@ -190,6 +239,34 @@ def summarize(rows_by_match: dict[str, list[dict]]) -> str:
         lines.append(f"{key} | {n} | {100.0*hit/n:.0f}% | "
                      f"{statistics.mean(r['opp_third_touches'] for r in g):.2f} | "
                      f"{sum(r['opp_goal'] for r in g)}")
+
+    # ---- lost-rate by preceding kick power (does long kicking cause losses?) ----
+    def bucket(power: float | None) -> str:
+        if power is None:
+            return "no-kick"
+        if power < 3.0:
+            return "<3.0"
+        if power < 5.0:
+            return "3.0-4.9"
+        if power < 6.0:
+            return "5.0-5.9"
+        if power < 7.0:
+            return "6.0-6.9"
+        return ">=7.0"
+
+    lines.append("kick power | n | lost% | gave_restart% | dead%")
+    by_bucket: dict[str, list[dict]] = defaultdict(list)
+    for r in all_rows:
+        by_bucket[bucket(r.get("kick_power"))].append(r)
+    for name in ["no-kick", "<3.0", "3.0-4.9", "5.0-5.9", "6.0-6.9", ">=7.0"]:
+        g = by_bucket.get(name) or []
+        n = len(g)
+        if not n:
+            continue
+        lost = sum(1 for r in g if r["outcome"] == "lost") / n * 100.0
+        gave = sum(1 for r in g if r["outcome"] == "gave_restart") / n * 100.0
+        dead = sum(1 for r in g if r["outcome"] == "dead") / n * 100.0
+        lines.append(f"{name} | {n} | {lost:.0f}% | {gave:.0f}% | {dead:.0f}%")
     return "\n".join(lines)
 
 
