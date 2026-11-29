@@ -15,6 +15,22 @@
 
 基线：v4.6（当前线上默认，version 50，sha `a40ae045`）。
 
+### 1.1 包内容核验（`tools/verify_agent_pkg.py`，round 26 实测）
+
+| 包 | line_recover | intercept | omni_chase | emergency_kick | space_kick | 死代码 force_kick |
+|---|---|---|---|---|---|---|
+| v46-final（线上默认） | YES | no | no | no | no | **YES（v4.6 死代码，行为无影响）** |
+| v49-kickgate | YES | **YES** | no | **YES** | no | no |
+| v47-spacekick | YES | no | no | YES | **YES** | no |
+| v410-omnichase | YES | no | **YES** | YES | no | no |
+| v48-attack | 包不在本地（build/ 被覆盖过），上线前需从 v48 分支重建并核验 | | | | | |
+
+⚠️ **注意**：v4.7/v4.9/v4.10 都带 `emergency_kick`（v4.6b 的定位球兜底），所以它们相对 v4.6 不是严格单变量：
+- v4.9 实际 = v4.6b（去死代码 + emergency）+ kick 球速门控；
+- v4.7 实际 = v4.6b + 找空间踢；
+- v4.10 实际 = v4.6b + 抢球全向。
+`emergency_kick` 只在「我方定位球开放 >1.5s 且非主罚已在 2.2m 内」时触发（原死锁场景），正常情况不改变行为，因此可接受。
+
 ## 2) 每场固定动作（自动化程度）
 
 比赛结束后 watcher（`tools/official_round_watch.py`）会自动：下载回放 → official_metrics → official_ab_report → 写 `## 判定`。
