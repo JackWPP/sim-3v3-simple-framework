@@ -155,6 +155,9 @@ def summarize(idx: dict, uuid: str) -> dict:
         "kick_hit_pct": 100.0 * matched / sessions if sessions else None,
         "kick_sessions": sessions,
         "retention_pct": rt.get("retention_1_5s_pct"),
+        "our_touches": mt.get("our_touches"),
+        "retained_per_touch": mt.get("retained_per_touch"),
+        "lost_per_touch": mt.get("lost_per_touch"),
         "forward_pct": rt.get("forward_pct"),
         "touch": tstats,
     }
@@ -302,6 +305,9 @@ def main() -> None:
     lines.append(f"- 门将到线帧={fmt(t['keeper_line_frames'])}，越线帧={fmt(kt)}")
     lines.append(f"- 射门代理 {fmt(st)}%，射门距离中位 {fmt(t['touch'].get('median_shot_dist_m'))}m"
                  f"（baseline {fmt(baseline['median_shot_dist_m'])}m）")
+    lines.append(f"- 触球后果（不计入判定）：n={fmt(t['our_touches'])}，"
+                 f"retained={fmt(t['retained_per_touch'])}%（baseline 1.0%，目标 ≥5%）／"
+                 f"lost={fmt(t['lost_per_touch'])}%（baseline 32.6%，目标 ≤25%）")
     body = "\n".join(lines) + "\n"
 
     if args.out:

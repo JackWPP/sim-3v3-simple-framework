@@ -78,6 +78,37 @@ def metrics(detail: dict, manifest: dict, base_dir: str) -> dict:
         if etype and etype.endswith("_setup"):
             restarts[etype] = restarts.get(etype, 0) + 1
 
+    # ---- touch outcomes (keep the same convention as tools/out_cost_audit.py) ----
+    touches = sorted(
+        (float(e.get("simTime") or 0.0), e)
+        for e in events if e.get("type") == "ball_touch"
+    )
+    setup_events = [(float(e.get("simTime") or 0.0), e)
+                    for e in events if str(e.get("type", "")).endswith("_setup")]
+    our_touches = lost_touches = retained_touches = gave_restart_touches = dead_touches = 0
+    for idx, (t, ev) in enumerate(touches):
+        if (ev.get("actor") or {}).get("side") != ours:
+            continue
+        our_touches += 1
+        restart = next(
+            (se for st, se in setup_events
+             if t < st <= t + 4.0 and (se.get("actor") or {}).get("side") not in (None, ours)),
+            None,
+        )
+        if restart is not None:
+            gave_restart_touches += 1
+            continue
+        nxt = next(
+            ((nt, ne) for nt, ne in touches if t + 0.05 < nt <= t + 5.0),
+            None,
+        )
+        if nxt is None:
+            dead_touches += 1
+        elif (nxt[1].get("actor") or {}).get("side") == ours:
+            retained_touches += 1
+        else:
+            lost_touches += 1
+
     keeper_depths = []
     keeper_gaps = []
     no_press_frames = 0
@@ -140,6 +171,13 @@ def metrics(detail: dict, manifest: dict, base_dir: str) -> dict:
         "ball_own_third_pct": round(100.0 * own3 / frames, 1) if frames else None,
         "ball_mid_third_pct": round(100.0 * mid3 / frames, 1) if frames else None,
         "ball_opp_third_pct": round(100.0 * opp3 / frames, 1) if frames else None,
+        "our_touches": our_touches,
+        "retained_touches": retained_touches,
+        "lost_touches": lost_touches,
+        "gave_restart_touches": gave_restart_touches,
+        "dead_touches": dead_touches,
+        "retained_per_touch": round(100.0 * retained_touches / our_touches, 1) if our_touches else None,
+        "lost_per_touch": round(100.0 * lost_touches / our_touches, 1) if our_touches else None,
     }
 
 
