@@ -62,3 +62,10 @@ v4.8（前场力度/落点）优先。
 附：我方机器人实际速度分布（官方 6 场，113,373 帧）：p90 1.00 m/s、p99 1.19 m/s（指令中位 1.59），
 即真实可达速度约 1.2 m/s，低于控制器上限（MAX_LINEAR=1.8）；但这属于平台运动学层面，
 不宜再靠指令提速，故不采纳「加大 MAX_LINEAR」。
+
+
+## 6) v4.10 已作为「非默认」预上传（不参与比赛）
+
+`python3 tools/ship_now.py build/candidates/v410-omnichase.agent --display-name com.example.lqinternalmatch-v4.10 --no-default`
+-> platform code **version 51**、sha d3e54881…、is_default=false。等 11:00 第 5 轮出结果后，用同一命令
+（去掉 `--no-default`）即可一键切换默认代码（工具已验证：upload-url -> OSS PUT -> register -> verify default sha -> 写 /tmp/.ship-state.json）。

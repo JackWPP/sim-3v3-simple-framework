@@ -32,13 +32,31 @@ def run(cmd: list[str]) -> str:
 
 
 def api_json(method: str, path: str, body: dict | None = None) -> dict:
-    cmd = ["node", "/tmp/cdp2.js", "api", method, path]
-    if body is not None:
-        cmd.append(json.dumps(body))
-    out = run(cmd)
+    """Call the competition API from the logged-in champion tab (fetch + localStorage token).
+
+    Needs tools/champ_token.py to have refreshed the browser token; the page context
+    avoids the 30-minute token TTL problem entirely.
+    """
+    if path.startswith("/"):
+        url = "https://api.booster.tech" + path
+    else:
+        url = path
+    body_js = "null" if body is None else json.dumps(json.dumps(body))
+    expr = (
+        "(async()=>{"
+        "const t=localStorage.getItem('booster_auth_token');"
+        f"const r=await fetch({json.dumps(url)},{{method:{json.dumps(method)},"
+        "headers:{'Content-Type':'application/json','Authorization':'Bearer '+(t||'')},"
+        f"body:{body_js}}});"
+        "return {status:r.status, body:await r.text()};})()"
+    )
+    out = run(["node", "/tmp/cdp2.js", "eval", expr])
     line = [ln for ln in out.splitlines() if ln.strip().startswith("{")]
     payload = json.loads(line[-1]) if line else {}
-    return payload
+    value = payload.get("value") if isinstance(payload, dict) else None
+    if not isinstance(value, dict):
+        return {"status": None, "body": None, "raw": payload}
+    return value
 
 
 def main() -> int:
