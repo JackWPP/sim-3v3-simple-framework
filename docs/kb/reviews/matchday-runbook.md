@@ -68,6 +68,11 @@ nohup setsid python3 -u tools/official_round_watch.py --minutes 300 --interval 6
 - 每场结束 24h 内更新 `docs/kb/online-matches/swiss-log.md` 与 `docs/kb/reviews/trend.md`。
 - rating/rank 每轮记录一次（公开 overview + next-match）。
 
+## 3.5 守护（已启动）
+`tools/watchdog_round_watch.sh` 每分钟检查 watcher 是否存活，缺失则自动按 §1 参数重启；
+默认守护到 `2026-11-30T13:00+08:00`（可用 `WATCHDOG_DEADLINE` 覆盖），日志 `/tmp/watchdog.log`。
+启动：`nohup setsid tools/watchdog_round_watch.sh >/tmp/watchdog.log 2>&1 &`
+
 ## 4. 故障处置
 - token 过期（AB 报告出现 401/40009）：`python3 tools/champ_token.py` 刷新。
 - watcher 死：按 §1 重启；已归档场次不会重复处理（`/tmp/.official-seen.json`）。
