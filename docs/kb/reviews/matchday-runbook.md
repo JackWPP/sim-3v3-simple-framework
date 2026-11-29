@@ -104,7 +104,8 @@ watcher 每轮会调用 `tools/auto_scout_next.py`（每小时节流一次）：
 | 50 | com.example.lqinternalmatch-v4.6 | a40ae0456f18… | **线上默认** |
 | 52 | …-v4.7b-STAGE | dd1937eec688… | 非默认，候选（A 类定位球） |
 | 53 | …-v4.11-STAGE | a198fb82db4c… | 非默认，候选（B 类反抢） |
-| 54 | …-v4.17-STAGE | 4b1bd3cea91c… | 非默认，候选（受控踢球） |
+| 54 | …-v4.17-STAGE | 4b1bd3cea91c… | 非默认，候选（受控踢球，已被 v4.18 取代单独测试） |
+| 55 | …-v4.18-STAGE | 29b0b2cbbc18… | 非默认，**首选候选**（受控踢球 v2：射门≤3.5m + retention 落点） |
 
 切换命令（只切一个，等 2 场 treatment）：
 ```bash

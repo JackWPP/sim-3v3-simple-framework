@@ -108,3 +108,12 @@ single mechanism = space-kick only (details: `v47b-clean-spacekick.md` on branch
   → **力度软化（v4.17）不会自动降低丢球**；根因是「落点没有队友接应」。
 - 新顺序：**v4.13（retention：可被自家人接到）> v4.11（反抢）> v4.7b（A 类）> v4.17（合并测试）**。
 - 验收：`retained_per_touch` 1%→≥8%，`lost_per_touch` 33%→<25%；v4.17 若上，必须与 v4.13 一起 A/B（同一 treatment 组内允许两机制，但需单版本测试）。
+
+## 10. v4.18（受控踢球 v2 = v4.17 + retention）登记，取代 v4.13/v4.17 独立测试
+- 包 `build/candidates/v418-retain-control.agent`，**863098B，sha256 `29b0b2cbbc189fa464dc3444137df1329d33e7db5b6a11d0e5fde15c32e3affe`**；
+  分支 `v416` commit `d818890`（基线 6f6a421 = shipped v4.6）。
+- 机制：射门≤3.5m + 远程推进改 retention 落点（±90°/15°、2.2-4.2m；落点净空+通道净空−自身距离），
+  己方三区解围朝前场边线；两个子机制同属「踢球目标选择」，因比赛稀缺合并为一个候选（离线分别验证）。
+- 验证：kick_plan_tests 7/7、check_names/static_check OK、4 场官方回放 replay 4/4 PASS、marker 干净。
+- 上线顺序：**v4.18 第一 → v4.11 第二 → v4.7b 第三**；主指标 retained_per_touch≥8%、lost_per_touch<25%、
+  射门距离中位≤4m、≥7m 射门<20%；回滚条件不变。
