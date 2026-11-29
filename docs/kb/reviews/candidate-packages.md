@@ -1,0 +1,39 @@
+# 候选包清单 & 赛后决策树（round 30 预注册）
+
+## 1) 候选包（本地 build/ 被 gitignore，清单入库）
+
+| 版本 | 包 | 大小 | sha256(前16) | 机制标记 |
+|---|---|---|---|---|
+| v4.5b (control) | build/candidates/v4.5b-6fb30100.agent | 861653B | 6fb30100efdbca80 | emergency_kick,force_kick,intercept,line_recover,omni_chase,space_kick |
+| v4.6 (shipping/default ver50) | build/v46-final.agent | 862109B | a40ae0456f18f943 | emergency_kick,force_kick,intercept,line_recover,omni_chase,space_kick |
+| v4.7 space-kick | build/candidates/v47-spacekick.agent | 863658B | 69080d4aac76e90b | emergency_kick,force_kick,intercept,line_recover,omni_chase,space_kick |
+| v4.8 attack-params | build/candidates/v48-attack.agent | 863793B | a9ab78b7af2c2590 | emergency_kick,force_kick,intercept,line_recover,omni_chase,space_kick |
+| v4.9 kick-gate | build/candidates/v49-kickgate.agent | 863035B | f9be6e5bafb17a97 | emergency_kick,force_kick,intercept,line_recover,omni_chase,space_kick |
+| v4.10 omni-chase | build/candidates/v410-omnichase.agent | 862926B | d3e5488108f5ea20 | emergency_kick,force_kick,intercept,line_recover,omni_chase,space_kick |
+| v5.0-final2 (ver49 non-default) | build/candidates/v5.0-final2-172da34d.agent | 866437B | 172da34d7c826c84 | emergency_kick,force_kick,intercept,line_recover,omni_chase,space_kick |
+
+完整 sha256：
+- v4.5b (control): `6fb30100efdbca80d4dbf27661057ba2da231927107c8f3a4c084667c778bda2`
+- v4.6 (shipping/default ver50): `a40ae0456f18f943d55655e9cb11e5febd8325123d1b58d331b4ed20eef8ea1b`
+- v4.7 space-kick: `69080d4aac76e90bf52ae8fbe0a67dd5ec6d27bbc82685a229733104ee1dad2d`
+- v4.8 attack-params: `a9ab78b7af2c2590fa865b5c95c07bfb0c9c20dce333debe65c0fea2b1066057`
+- v4.9 kick-gate: `f9be6e5bafb17a97b93789cf0e9d2b27f8c32f9f799e090cad4ebec57244dfa6`
+- v4.10 omni-chase: `d3e5488108f5ea20eadabb4b25103c5018b584c969cfb8707a2e7c9c625340ea`
+- v5.0-final2 (ver49 non-default): `172da34d7c826c8440c10e3da3092e2c9734bfc03d9575801e78e6c154318338`
+
+说明：v4.6 是当前线上默认（ver50）；其 `setplay:force_kick` 是死代码（条件自相矛盾），无害但不生效；`guard:line_recover` 有效。
+
+## 2) 赛后 10 分钟决策树（自动复盘后按顺序判断）
+
+输入：`docs/kb/reviews/round-<uuid8>.md`（eval_candidate + decision_audit）+ `docs/kb/reviews/official-ab-v46.md`（AB 判定）。
+
+1. 纪律闸门：任一新场 `our_penalties ≥ 2` 或出现策略性罚单（R-06/R-07/M-02）→ 先修纪律，不上新版本。
+2. 防守闸门：单场失球 ≥ 4 或 `nearest_goal_robot_behind_line_frames` > 基线中位（本次基线 26–130 帧/场）→ 回滚 v4.5b（`tools/ship_now.py build/candidates/v4.5b-6fb30100.agent --display-name com.example.lqinternalmatch-v4.5b-rollback`）。
+3. 领土闸门（主指标）：`ball_own_third_pct` > 35% 或对方三区触球占比 < 20% → 上 **v4.8**（前场推进/落点参数），连打 2 场，若仍不改善则回滚。
+4. 执行闸门：`kick_hit_pct` < 40% 或 kick 平均时长 < 1.0s → 上 **v4.9**（kick 球速门控）。
+5. 抢球闸门：`decision_audit` 显示近距松球丢失 ≥ 4 次/场 → 上 **v4.10**（omni chase）。
+6. 全 PASS（未输、无策略罚单、领土/执行均不低于基线）→ KEEP v4.6，换下一轮继续观察。
+7. 任何新版本上线后，必须用同一条 watcher 命令继续跑，AB 判定自动出。
+
+只允许「一版本一变量」：同一轮最多上 1 个候选；先修 bug 再谈机制。
+
