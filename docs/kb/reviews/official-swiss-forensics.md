@@ -200,7 +200,7 @@ corner / free kick），取「我方第一脚触球使 set play 结束（ball_fr
   `omni_move_toward(behind_ball, speed=CHASE_OMNI_SPEED_MPS)`，`action="attack:omni_chase"`。
 
 门禁：decision_tests 新增 2 项（近距慢球必须走 omni、远球必须不走）→ 10/10 PASS；
-py_compile / check_names / static_check 全绿；官方回放 4 场 replay 门禁见 /tmp/gate_v410.log。
+py_compile / check_names / static_check 全绿；官方回放 4 场 replay 门禁（正确 side）：890adfc4 away / 79ed9bb6 away / 9f2616b3 away / 1cdb70c3 home -> **4/4 PASS**（异常 0 帧）。
 候选包 `build/candidates/v410-omnichase.agent`，862926B，sha256 `d3e5488108f5ea20eadabb4b25103c5018b584c969cfb8707a2e7c9c625340ea`。
 
 上线顺序（一次一个变量）：先官方第 5 轮验证 v4.6 → 再在 v4.9（kick 门控）与 v4.10（抢球全向）间按
