@@ -49,10 +49,9 @@ from src.framework.types import (  # noqa: E402
 from src.player import Player  # noqa: E402
 from src.param import (  # noqa: E402
     FRONT_PUSH_POWER,
-    FRONT_SHOOT_RANGE_M,
     KICK_POWER_CLEAR,
     KICK_POWER_DRIBBLE,
-    SHOOT_RANGE_M,
+    RETENTION_KICK_POWER_MAX,
 )
 
 OUR_TEAM = 1
@@ -132,11 +131,30 @@ def test_shot_only_close() -> None:
 
 
 def test_no_long_shot() -> None:
-    """Ball at midfield (goal ~7.25m away): progress push, not a goal-aimed shot."""
+    """Ball at midfield (goal ~7.25m away): controlled push, not a goal-aimed shot."""
     action, direction, power = plan((0.0, 0.0))
-    assert action == "attack:progress", action
-    assert power <= KICK_POWER_DRIBBLE + 1e-6, power
-    assert math.cos(direction) > 0.5, "progress must go forward"
+    assert action in ("attack:retain", "attack:progress"), action
+    assert power <= max(KICK_POWER_DRIBBLE, RETENTION_KICK_POWER_MAX) + 1e-6, power
+    assert math.cos(direction) > 0.3, "controlled push must go forward"
+
+
+def test_retain_avoids_blocked_lane() -> None:
+    """Three opponents wall the direct lane: retention must pick a lateral outlet."""
+    action, direction, power = plan(
+        (-1.0, 0.0),
+        opponents={7: (1.0, 0.0), 8: (1.4, 1.4), 9: (1.4, -1.4)},
+    )
+    assert action == "attack:retain", action
+    assert abs(math.sin(direction)) > 0.2, f"should go lateral, dir={direction:.2f}"
+    assert RETENTION_KICK_POWER_MAX - 1e-6 <= 4.6
+
+
+def test_retain_never_reverses() -> None:
+    """Retention landing point must stay ahead of the ball (no own-goal passes)."""
+    action, direction, power = plan((-2.0, 2.0), opponents={7: (0.0, 1.5)})
+    assert action == "attack:retain", action
+    assert math.cos(direction) > 0.2, direction
+    assert 3.2 - 1e-6 <= power <= 4.6 + 1e-6, power
 
 
 def test_front_push_is_soft() -> None:
@@ -167,6 +185,8 @@ def main() -> int:
     tests = [
         ("test_shot_only_close", test_shot_only_close),
         ("test_no_long_shot", test_no_long_shot),
+        ("test_retain_avoids_blocked_lane", test_retain_avoids_blocked_lane),
+        ("test_retain_never_reverses", test_retain_never_reverses),
         ("test_front_push_is_soft", test_front_push_is_soft),
         ("test_own_third_clear_forward_flank", test_own_third_clear_forward_flank),
         ("test_midfield_press_clear_forward", test_midfield_press_clear_forward),

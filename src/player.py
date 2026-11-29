@@ -461,29 +461,59 @@ class Player:
             self.action = "attack:shoot"
             return angle_to(ball.x, ball.y, aim_x, aim_y), power
 
-        # 远距离:短推推进。目标点 = 球向对方门方向 PROGRESS_AHEAD_M,
-        # 若最近对手压在该方向上,则沿垂直方向让开再推进。
+        # v4.18(retention): 远距离不再盲目朝门方向短推,而在候选落点里挑
+        # 「踢完球更可能还是我们拿到」的方向(见 RETENTION_* 注释)。
         dx, dy = goal_x - ball.x, goal_y - ball.y
         norm = math.hypot(dx, dy)
         if norm < 1e-6:
             return None
         ux, uy = dx / norm, dy / norm
-        px = ball.x + ux * PROGRESS_AHEAD_M
-        py = ball.y + uy * PROGRESS_AHEAD_M
-        if nearest_opp is not None:
-            # 若推进路线上对手太近,把目标点沿垂直方向偏一点。
-            if math.hypot(nearest_opp.x - px, nearest_opp.y - py) < 0.9:
-                for sign in (1.0, -1.0):
-                    cx = px - uy * sign * 1.4
-                    cy = py + ux * sign * 1.4
-                    if (math.hypot(nearest_opp.x - cx, nearest_opp.y - cy)
-                            > math.hypot(nearest_opp.x - px, nearest_opp.y - py)):
-                        px, py = cx, cy
-                        break
-        px = clamp(px, -half_l + 0.8, half_l - 0.8)
-        py = clamp(py, -half_w + 0.8, half_w - 0.8)
-        self.action = "attack:progress"
-        return angle_to(ball.x, ball.y, px, py), KICK_POWER_DRIBBLE
+        base_dir = math.atan2(dy, dx)
+        span = math.radians(RETENTION_KICK_ANGLE_DEG)
+        step = math.radians(RETENTION_KICK_ANGLE_STEP_DEG)
+        n_steps = max(1, int(round(2.0 * span / step)))
+        best: tuple[float, float, float, float] | None = None
+        for radius in RETENTION_KICK_RADII_M:
+            for i in range(n_steps + 1):
+                ang = base_dir - span + step * i
+                tx = ball.x + math.cos(ang) * radius
+                ty = ball.y + math.sin(ang) * radius
+                if abs(tx) > half_l - 0.5 or abs(ty) > half_w - 0.5:
+                    continue
+                if tx < ball.x + RETENTION_MIN_FORWARD_M:
+                    continue
+                lane_clear = 9.0
+                for frac in (0.4, 0.7, 1.0):
+                    sx = ball.x + (tx - ball.x) * frac
+                    sy = ball.y + (ty - ball.y) * frac
+                    for op in opp_poses:
+                        lane_clear = min(lane_clear, math.hypot(op.x - sx, op.y - sy))
+                target_clear = 9.0
+                for op in opp_poses:
+                    target_clear = min(target_clear, math.hypot(op.x - tx, op.y - ty))
+                self_dist = radius
+                if self.pose is not None:
+                    self_dist = math.hypot(self.pose.x - tx, self.pose.y - ty)
+                score = (
+                    RETENTION_OPP_WEIGHT * min(target_clear, 6.0)
+                    + RETENTION_LANE_WEIGHT * min(lane_clear, 6.0)
+                    - RETENTION_SELF_WEIGHT * self_dist
+                )
+                if best is None or score > best[0]:
+                    best = (score, tx, ty, radius)
+        if best is None:
+            px = clamp(ball.x + ux * PROGRESS_AHEAD_M, -half_l + 0.8, half_l - 0.8)
+            py = clamp(ball.y + uy * PROGRESS_AHEAD_M, -half_w + 0.8, half_w - 0.8)
+            self.action = "attack:progress"
+            return angle_to(ball.x, ball.y, px, py), KICK_POWER_DRIBBLE
+        _score, tx, ty, radius = best
+        self.action = "attack:retain"
+        power = clamp(
+            RETENTION_KICK_POWER_BASE + RETENTION_KICK_POWER_PER_M * radius,
+            RETENTION_KICK_POWER_BASE,
+            RETENTION_KICK_POWER_MAX,
+        )
+        return angle_to(ball.x, ball.y, tx, ty), power
 
     def plan_kick(self) -> tuple[float, float] | None:
         """计算踢球方向和力度。

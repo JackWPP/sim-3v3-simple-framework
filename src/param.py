@@ -515,3 +515,17 @@ CROSS_PULLBACK_POWER = 6.5
 CROSS_NEAR_POST_AIM_Y = 0.55       # 无接应时射近角 |aim_y|
 BOX_CRASH_X_FROM_GOAL = 1.4        # 倒三角时 box 第二人抢点 x
 BOX_CRASH_Y = 0.9
+
+# v4.18(retention): 远距离推进不再盲目前推, 在候选落点里挑「踢完更可能还是我们拿到」.
+# 依据 official-attack-audit: 193 次触球 retained=0、对方三区触球 77.5% 直接出界;
+# out-cost: 力度 3.0-6.9 各桶 lost% 都在 34-36% → 决定丢球的是落点无人接应, 不是力度.
+RETENTION_KICK_RADII_M = (2.2, 3.2, 4.2)   # 候选踢球距离(m)
+RETENTION_MIN_FORWARD_M = 0.8             # 落点必须比球更靠前(防回传自家门)
+RETENTION_KICK_ANGLE_DEG = 90.0            # 以对方门方向为中心的搜索半角
+RETENTION_KICK_ANGLE_STEP_DEG = 15.0       # 角度步长
+RETENTION_OPP_WEIGHT = 1.2                 # * 落点离最近对手距离
+RETENTION_LANE_WEIGHT = 0.6                # * 踢球通道最小净空
+RETENTION_SELF_WEIGHT = 0.45               # - 我方到落点距离(越大越不选远传)
+RETENTION_KICK_POWER_BASE = 3.2
+RETENTION_KICK_POWER_PER_M = 0.35
+RETENTION_KICK_POWER_MAX = 4.6
