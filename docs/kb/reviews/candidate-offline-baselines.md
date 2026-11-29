@@ -42,3 +42,7 @@
 ## 门将严口径复核（round 70）
 - 只统计正朝我方门飞来的球（t≤0.8s、|predicted y|<1.3）：183 帧 on-target，gap>0.6m 占 45.4%，**物理不可及仅 8.2%**。
 - v4.6 guard 已含 predict+omni 横移，残差为执行层；**不立项 v4.19**，加回归测试锁行为（`test_guard_lateral_omni_tracks_ball`）。
+
+## 「第二人/门将孤单」假设（round 71，已否定）
+- 事件级统计 17 个丢球前 3s：己方三区非门将中位 **2 人**、禁区中位 **1.32 人**、无任何窗口缺人 → 假设不成立。
+- 不立项 v4.20；详见 `docs/kb/reviews/defensive-second-man-audit.md`。
