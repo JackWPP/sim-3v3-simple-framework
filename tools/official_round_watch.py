@@ -192,6 +192,14 @@ def _run_review(uuid: str, out_dir: str, since: str = "") -> str:
     except Exception as exc:  # noqa: BLE001
         parts.append("decide_next_version failed: %s" % exc)
     try:
+        r = subprocess.run([sys.executable, "tools/rating_log.py"], check=False,
+                           capture_output=True, text=True, timeout=180)
+        parts.append("## rating snapshot\n\n```\n" + (r.stdout or "")[-4000:] + "\n```")
+        if r.returncode != 0:
+            parts.append("(rating_log rc=%d stderr=%s)" % (r.returncode, (r.stderr or "")[-800:]))
+    except Exception as exc:  # noqa: BLE001
+        parts.append("rating_log failed: %s" % exc)
+    try:
         pathlib.Path("docs/kb/reviews").mkdir(parents=True, exist_ok=True)
         pathlib.Path(md_path).write_text("\n".join(parts) + "\n")
         print(f"  [review] -> {md_path}")

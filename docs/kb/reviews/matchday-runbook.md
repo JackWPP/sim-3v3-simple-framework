@@ -66,7 +66,8 @@ nohup setsid python3 -u tools/official_round_watch.py --minutes 300 --interval 6
 ## 3. 观察与下一轮
 - 新版本上线后 2 场为 treatment 窗口：若我方罚单 ≤1/场且失球 ≤1.5/场 → 保留；单场 ≥2 策略罚单或失球 ≥4 → 回滚。
 - 每场结束 24h 内更新 `docs/kb/online-matches/swiss-log.md` 与 `docs/kb/reviews/trend.md`。
-- rating/rank 每轮记录一次（公开 overview + next-match）。
+- rating/rank 每轮记录一次：赛后复盘自动追加 `docs/kb/online-matches/rating-log.md`
+  （arena rank/rating、官方 stage/rank、官方 W/D/L、credits、默认代码版本；工具 `tools/rating_log.py`）。
 
 ## 3.5 守护（已启动）
 `tools/watchdog_round_watch.sh` 每分钟检查 watcher 是否存活，缺失则自动按 §1 参数重启；
