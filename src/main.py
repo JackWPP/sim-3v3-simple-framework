@@ -1154,7 +1154,24 @@ def _act_our_set_play(context: Context, players: list[Player], store) -> None:
         ball_start is not None
         and dist(ball.x, ball.y, ball_start[0], ball_start[1]) > SET_PLAY_FIRST_TOUCH_M
     )
-    if first_touch_done:
+    # v4.6b(P0): 「到了不踢」终极兜底——放开 >1.5s 后,只要任一非门将已在
+    # 2.2m 内就由它直接踢(不等选中的 taker 绕位). 官方赛 890adfc4/9f2616b3
+    # 多次出现非 taker 站在球边白等 4-5s、被对手抢断反击.
+    elapsed_sp = context.now - getattr(store, "set_play_phase_since", context.now)
+    emergency = False
+    if elapsed_sp > SET_PLAY_EMERGENCY_KICK_S:
+        near_p = min(players, key=lambda q: dist(q.pose.x, q.pose.y, ball.x, ball.y))
+        d_near = dist(near_p.pose.x, near_p.pose.y, ball.x, ball.y)
+        if near_p is not keeper and d_near <= SET_PLAY_EMERGENCY_REACH_M:
+            taker = near_p
+            store.set_play_taker = taker.id
+            rest = [p for p in players if p is not taker]
+            kick_dir, power = _set_play_kick_plan(context, set_play, ball, taker.id, active_ids)
+            taker.action = "setplay:emergency_kick"
+            taker.kick(kick_dir, power)
+            emergency = True
+
+    if not emergency and first_touch_done:
         half_w_p = context.field.width / 2.0
         half_l_p = context.field.length / 2.0
         if abs(ball.y) > half_w_p - SET_PLAY_TOUCHLINE_MARGIN_M:

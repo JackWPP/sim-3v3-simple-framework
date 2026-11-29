@@ -84,3 +84,25 @@ python3 tools/online_submit.py build/candidates/v4.5b-6fb30100.agent \
   ```
 - `tools/official_round_watch.py`：只用公开 API 轮询官方比赛，发现新的 finished 场次就下载回放到 `/tmp/official/` 并追加一行到 `/tmp/official-rounds.md`（不需要登录）。SWISS 15 轮（截止 2026-12-01T15:59Z），每轮结束可自动取证。
 - 登录窗口：`/home/xgx/champ-profile` 的 Chrome 已开在 champion 页面（CDP 9222），用户登录后 autoship 会自行完成上传，无需人工再操作。
+
+## 8. 复盘门禁升级：side 映射 + 重启首脚延迟审计（2026-11-30 01:15）
+
+官方 4 场里我们 **3 场是 away**（890adfc4 / 79ed9bb6 / 9f2616b3），此前 `replay_playcheck` 固定把 home 当我方，语义不对。已改：
+
+- `tools/replay_playcheck.py --our-side {home,away}`：away 时把 away 机器人映射为我方、team 编号翻转（1↔2）、罚单按 as-away 查询。
+- `tools/replay_playcheck.py --trace-out FILE`：逐帧落盘 `{kind:frame, snap{state,set_play,kicking_team,stopped,secondary_time}, ball}` 与 `{kind:kick, pid, dir, power, ball}`，供决策级 A/B。
+- `tools/restart_audit.py --uuids ... --our-side away --control-ref ef64d23 --cand-ref WORKTREE`：对比两版在同一批回放上的「我方定位球首脚延迟」。
+
+首轮审计（3 场 away + 1 场 home，共 54 段我方定位球）：
+
+| 版本 | restarts | 有踢 | 无踢 | 首脚延迟 median | p90 |
+|---|---|---|---|---|---|
+| v4.5b (`ef64d23`) | 54 | 50 | 4 | **3.11s** | 8.39s |
+| v4.6b (worktree) | 54 | 50 | 4 | **3.11s** | 8.39s |
+
+→ 两版决策零差异：延迟由**机器人实际走位**决定（回放帧里机器人到 2.2m 才触发踢球），不是「到位却不踢」的判定。据此：
+1. v4.6 的 `setplay:force_kick` 与 v4.6b 的「任意非门将 2.2m 内急诊踢」在这 4 场回放里**均未触发**，不能拿回放证明有效；
+2. **v4.6b 降级为候选**（`build/com.example.lqinternalmatch-1.1.0.agent`，862572B，sha256 `e5a92030…`，commit 待定），不上线；上线仍按 v4.6（`4d478501…`）；
+3. 4 段无踢的重启需要单独看（球员受罚/球被对方抢先），下一轮用 trace 定位。
+
+真正能压首脚延迟的只有走位（approach 距离/绕后策略），需要在**能跑仿真**的地方验证，回放无法评估运动改动——这也解释了为什么 v4.6 的两处修复必须线上验证。
