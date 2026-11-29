@@ -194,8 +194,6 @@ SET_PLAY_NEAR_BALL_M = 2.2
 SET_PLAY_PASS_MIN_DIST_M = 2.5
 # v4.6b(P0): 官方赛 890adfc4 取证——我方 robot4 距球 0.24m 却因不是 taker 白等 5s。
 # 定位球放开 >1.5s 且任一非门将球员已在 2.2m 内时,直接由该球员踢。
-SET_PLAY_EMERGENCY_KICK_S = 1.5
-SET_PLAY_EMERGENCY_REACH_M = 2.2  # v4.6: 短传必须>=2.5m
 # 我方定位球：接应队员前插距离。
 SET_PLAY_RECEIVER_AHEAD_M = 3.5
 # v2.6:主罚选择改为「到球后方接近点最近」者,接近点=ball-kick_dir*该距离(m),
@@ -517,3 +515,19 @@ CROSS_PULLBACK_POWER = 6.5
 CROSS_NEAR_POST_AIM_Y = 0.55       # 无接应时射近角 |aim_y|
 BOX_CRASH_X_FROM_GOAL = 1.4        # 倒三角时 box 第二人抢点 x
 BOX_CRASH_Y = 0.9
+
+# v4.11: counterpress after losing the ball (Lever C from v5.0, single mechanism).
+PRESS_TOUCH_DETECT_DV = 1.5       # ball speed jump (m/s) treated as one touch
+PRESS_TOUCH_NEAR_M = 0.75        # nearest own robot within this -> our touch
+PRESS_ON_LOSS_WINDOW_S = 2.5     # press window length after losing the ball
+PRESS_MAX_LOSS_BALL_X = 2.0      # do not press if ball is already in opponent third
+PRESS_FIRST_SPEED = 1.8          # P1 chase speed (omni)
+PRESS_FIRST_CONTACT_M = 0.55     # P1 contact distance -> clear towards own flank
+PRESS_FIRST_POWER = 5.0          # P1 clearance power
+PRESS_BLOCK_D = 1.2              # P2 block position: distance from ball towards own goal
+PRESS_BLOCK_SPEED = 1.8
+PRESS_LANE_D = 2.5               # P3 goal-side lane distance (only when ball in own half)
+PRESS_LANE_SPEED = 1.6
+PRESS_DURATION_S = 2.0           # press window hard cap (avoid being counter-attacked)
+
+PRESS_LANE_MAX_BALL_X = 0.0    # P3 only when ball is in our half (ball.x <= this)

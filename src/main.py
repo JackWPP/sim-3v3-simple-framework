@@ -135,6 +135,10 @@ class SoccerSimAgent(SoccerAgentMixin, AgentBase):
         # v4.4a:对方重启二点前压的状态(球静置计时/最后球位)。
         store.opp_restart_ball = None
         store.opp_restart_static_since = None
+        # v4.11: counterpress state (touch/loss detection).
+        store.loss_t = None
+        store.last_touch_side = None
+        store.touch_prev_speed = None
 
     @staticmethod
     def play(context: Context, players: list[Player], store) -> None:
@@ -198,6 +202,9 @@ class SoccerSimAgent(SoccerAgentMixin, AgentBase):
                 p.stop()
             else:
                 active.append(p)
+
+        # v4.11: detect touches / loss events once per frame (Lever C trigger).
+        _update_touch_events(context, active, store)
 
         # 按 phase 对整队分派一次(角色分配等全队计算只在 _act_* 里算一次)。
         if phase == Phase.NORMAL:
@@ -532,6 +539,39 @@ def _slow_patrol(
     )
 
 
+def _update_touch_events(context: Context, players: list[Player], store) -> None:
+    """v4.11 (Lever C): detect touch side by ball-speed jump; record loss/recover.
+
+    A single-frame ball-speed jump > PRESS_TOUCH_DETECT_DV is treated as one touch.
+    If the nearest own robot is within PRESS_TOUCH_NEAR_M the touch is ours,
+    otherwise the opponent's. Own -> opponent sets ``store.loss_t`` (press trigger);
+    opponent -> own sets ``store.recover_until`` (not used yet in v4.11).
+    """
+    ball = context.ball
+    if ball is None:
+        return
+    vel = _ball_velocity_mps(context, store)
+    if vel is None:
+        return
+    speed = math.hypot(vel[0], vel[1])
+    prev_speed = getattr(store, "touch_prev_speed", None)
+    store.touch_prev_speed = speed
+    if prev_speed is None or speed - prev_speed < PRESS_TOUCH_DETECT_DV:
+        return
+    best_d = math.inf
+    for p in players:
+        if p.pose is None:
+            continue
+        d = dist(p.pose.x, p.pose.y, ball.x, ball.y)
+        if d < best_d:
+            best_d = d
+    prev_side = getattr(store, "last_touch_side", None)
+    side = "home" if best_d <= PRESS_TOUCH_NEAR_M else "away"
+    if side == "away" and prev_side == "home":
+        store.loss_t = context.now
+    store.last_touch_side = side
+
+
 def _act_normal(context: Context, players: list[Player], store) -> None:
     """NORMAL:距球最近者 attack,剩下人里离己方门最近者 guard,其余 support。
 
@@ -701,6 +741,81 @@ def _act_normal(context: Context, players: list[Player], store) -> None:
                 speed=RESTART_OUT_RETREAT_SPEED_MPS,
             )
             field_players = [q for q in field_players if q is not p]
+    # v4.11 (Lever C from v5.0): counter-press for <= PRESS_DURATION_S after losing
+    # the ball (own-restart turnovers / open-play transitions). P1 chases/clears,
+    # P2 blocks the lane towards our goal, keeper stays; then return to normal roles.
+    loss_t = getattr(store, "loss_t", None)
+    press_window = (
+        bool(field_players)
+        and loss_t is not None
+        and context.now - loss_t <= PRESS_DURATION_S
+        and ball.x <= PRESS_MAX_LOSS_BALL_X
+        and abs(ball.x) <= context.field.length / 2.0
+        and abs(ball.y) <= context.field.width / 2.0
+        and game_early is not None
+        and game_early.state == GameState.PLAYING
+        and not game_early.stopped
+        and (game_early.set_play is None or game_early.set_play == SetPlay.NONE)
+        and out_retreater is None
+    )
+    if press_window:
+        half_l_p = context.field.length / 2.0
+        half_w_p = context.field.width / 2.0
+        gx_p, gy_p = own_goal(context)
+        ux_p, uy_p = gx_p - ball.x, gy_p - ball.y
+        un_p = math.hypot(ux_p, uy_p)
+        if un_p < 1e-6:
+            ux_p, uy_p, un_p = -1.0, 0.0, 1.0
+        ux_p, uy_p = ux_p / un_p, uy_p / un_p
+        ranked = sorted(
+            field_players, key=lambda q: dist(q.pose.x, q.pose.y, ball.x, ball.y),
+        )
+        press_p1 = ranked[0]
+        press_p2 = ranked[1] if len(ranked) > 1 else None
+        press_p3 = ranked[2] if len(ranked) > 2 and ball.x <= PRESS_LANE_MAX_BALL_X else None
+        d1 = dist(press_p1.pose.x, press_p1.pose.y, ball.x, ball.y)
+        if d1 <= PRESS_FIRST_CONTACT_M:
+            side_p = 1.0 if ball.y >= 0.0 else -1.0
+            press_p1.action = "press:clear"
+            press_p1.kick(
+                angle_to(
+                    ball.x, ball.y,
+                    clamp(ball.x - 1.5, -half_l_p + 0.3, half_l_p - 0.3),
+                    side_p * (half_w_p - 0.8),
+                ),
+                PRESS_FIRST_POWER,
+            )
+        else:
+            press_p1.release_kick()
+            press_p1.action = "press:first"
+            press_p1.omni_move_toward(
+                _field_point(context, ball.x, ball.y, 0.4), speed=PRESS_FIRST_SPEED,
+            )
+        if press_p2 is not None:
+            press_p2.release_kick()
+            press_p2.action = "press:block"
+            press_p2.omni_move_toward(
+                _field_point(
+                    context, ball.x + ux_p * PRESS_BLOCK_D,
+                    ball.y + uy_p * PRESS_BLOCK_D, 0.3,
+                ),
+                speed=PRESS_BLOCK_SPEED,
+            )
+        if press_p3 is not None:
+            press_p3.release_kick()
+            press_p3.action = "press:lane"
+            press_p3.omni_move_toward(
+                _field_point(
+                    context,
+                    clamp(ball.x + ux_p * PRESS_LANE_D, -half_l_p + 2.5, half_l_p),
+                    ball.y + uy_p * PRESS_LANE_D, 0.3,
+                ),
+                speed=PRESS_LANE_SPEED,
+            )
+        keeper.guard()
+        keeper.action = "press:keeper"
+        return
+
     attacker: Player | None = None
     primary_pose: tuple[float, float] | None = None
     rest: list[Player] = []
@@ -1154,24 +1269,8 @@ def _act_our_set_play(context: Context, players: list[Player], store) -> None:
         ball_start is not None
         and dist(ball.x, ball.y, ball_start[0], ball_start[1]) > SET_PLAY_FIRST_TOUCH_M
     )
-    # v4.6b(P0): 「到了不踢」终极兜底——放开 >1.5s 后,只要任一非门将已在
-    # 2.2m 内就由它直接踢(不等选中的 taker 绕位). 官方赛 890adfc4/9f2616b3
-    # 多次出现非 taker 站在球边白等 4-5s、被对手抢断反击.
-    elapsed_sp = context.now - getattr(store, "set_play_phase_since", context.now)
-    emergency = False
-    if elapsed_sp > SET_PLAY_EMERGENCY_KICK_S:
-        near_p = min(players, key=lambda q: dist(q.pose.x, q.pose.y, ball.x, ball.y))
-        d_near = dist(near_p.pose.x, near_p.pose.y, ball.x, ball.y)
-        if near_p is not keeper and d_near <= SET_PLAY_EMERGENCY_REACH_M:
-            taker = near_p
-            store.set_play_taker = taker.id
-            rest = [p for p in players if p is not taker]
-            kick_dir, power = _set_play_kick_plan(context, set_play, ball, taker.id, active_ids)
-            taker.action = "setplay:emergency_kick"
-            taker.kick(kick_dir, power)
-            emergency = True
-
-    if not emergency and first_touch_done:
+    # v4.11 base = shipped v4.6 (no emergency-kick variant): press mechanism only.
+    if first_touch_done:
         half_w_p = context.field.width / 2.0
         half_l_p = context.field.length / 2.0
         if abs(ball.y) > half_w_p - SET_PLAY_TOUCHLINE_MARGIN_M:

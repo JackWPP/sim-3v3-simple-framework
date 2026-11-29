@@ -56,15 +56,15 @@ from src.framework.types import (  # noqa: E402
 )
 from src.main import (  # noqa: E402
     Phase,
+    _act_normal,
     _act_opp_set_play,
     _act_our_kickoff,
     _act_our_set_play,
     _act_stopped,
+    _update_touch_events,
 )
 from src.player import Player  # noqa: E402
 from src.param import (  # noqa: E402
-    SET_PLAY_EMERGENCY_KICK_S,
-    SET_PLAY_EMERGENCY_REACH_M,
     SET_PLAY_NEAR_BALL_M,
 )
 
@@ -161,6 +161,14 @@ def set_store(set_play_phase_since: float | None = None) -> SimpleNamespace:
         set_play_taker=None,
         set_play_ball_start=None,
         set_play_phase_since=set_play_phase_since,
+        loss_t=None,
+        last_touch_side=None,
+        touch_prev_speed=None,
+        ball_prev=None,
+        ball_vel=None,
+        ball_vel_t=None,
+        out_retreater=None,
+        ready_assignment=None,
     )
     return store
 
@@ -188,29 +196,6 @@ def test_guard_line_recover() -> None:
     assert vx > 0.05, f"velocity should point back into the field (body x>0), got {vx}"
     assert math.hypot(vx, vy) > 0.2, "recover speed too low"
 
-
-def test_emergency_kick_fires_for_non_taker() -> None:
-    """Our throw-in: a nearby non-keeper must kick once the phase is late
-    (v4.6b emergency branch; the v4.6 force branch was dead code)."""
-    ball = (5.0, 4.40)
-    poses = {1: (-6.6, 0.0), 2: (0.0, 0.0), 3: (5.0, 2.80)}  # pid2 far, pid3 1.6m away
-    players, backend = make_players(poses)
-    ctx = make_context(
-        now=100.0,
-        ball=ball,
-        teammates=poses,
-        game=playing_game(set_play=SetPlay.THROW_IN, kicking_team=OUR_TEAM),
-    )
-    for p in players:
-        p.context = ctx
-    store = set_store(set_play_phase_since=100.0 - SET_PLAY_EMERGENCY_KICK_S - 1.0)
-    store.prev_phase = Phase.OUR_SET_PLAY
-    _act_our_set_play(ctx, players, store)
-    labels = {p.id: p.action for p in players}
-    assert backend.kicks, f"no kick command, labels={labels}"
-    assert any("emergency_kick" in a for a in labels.values()), labels
-    # reachable: emergency kicks anyone within reach even when the chosen taker is far
-    assert SET_PLAY_EMERGENCY_REACH_M <= SET_PLAY_NEAR_BALL_M
 
 
 def test_normal_our_set_play_kick_when_close() -> None:
@@ -329,10 +314,74 @@ def test_guard_clear_ball_near_goal() -> None:
     assert backend.kicks, "keeper should have started a clear kick"
 
 
+
+def _run_touch_frames(store, frames, poses):
+    """Feed (t, ball_xy) frames through _update_touch_events."""
+    players, _ = make_players(poses)
+    for t, xy in frames:
+        ctx = make_context(now=t, ball=xy, teammates=poses, game=playing_game())
+        for p in players:
+            p.context = ctx
+        _update_touch_events(ctx, players, store)
+    return players
+
+
+def test_touch_detection_marks_loss() -> None:
+    """own touch -> opponent touch must set store.loss_t (press trigger)."""
+    store = set_store()
+    poses = {1: (0.0, 0.45), 2: (1.5, -1.5), 3: (-6.5, 0.0)}
+    _run_touch_frames(
+        store,
+        [
+            (10.00, (0.0, 0.00)),
+            (10.05, (0.0, 0.02)),   # slow, prev_speed ~0.4
+            (10.10, (0.0, 0.12)),   # jump -> our touch (robot1 0.33m away)
+            (10.15, (2.00, 0.12)),  # jump -> opponent touch -> loss
+        ],
+        poses,
+    )
+    assert store.last_touch_side == "away", store.last_touch_side
+    assert store.loss_t == 10.15, store.loss_t
+
+
+def test_press_window_assigns_roles() -> None:
+    """Within press window, nearest field player presses and keeper keeps goal."""
+    poses = {1: (-6.6, 0.0), 2: (-2.0, 0.3), 3: (0.5, 1.0)}
+    players, _ = make_players(poses)
+    ctx = make_context(now=20.0, ball=(-1.0, 0.5), teammates=poses, game=playing_game())
+    for p in players:
+        p.context = ctx
+    store = set_store()
+    store.loss_t = 19.5
+    _act_normal(ctx, players, store)
+    assert players[0].action == "press:keeper", players[0].action
+    assert players[1].action == "press:first", players[1].action
+    assert players[2].action in ("press:block", "press:lane"), players[2].action
+    assert store.loss_t == 19.5, "press must not clear the loss timestamp"
+
+
+def test_press_skipped_when_not_playing() -> None:
+    """Stopped / set-play situations must never trigger counterpress kicks."""
+    poses = {1: (-6.6, 0.0), 2: (-2.0, 0.3), 3: (0.5, 1.0)}
+    players, _ = make_players(poses)
+    ctx = make_context(
+        now=20.0, ball=(-1.0, 0.5), teammates=poses,
+        game=playing_game(stopped=True),
+    )
+    for p in players:
+        p.context = ctx
+    store = set_store()
+    store.loss_t = 19.5
+    _act_normal(ctx, players, store)
+    assert not any(p.action.startswith("press:") for p in players), [p.action for p in players]
+
+
 def main() -> int:
     tests = [
+        test_touch_detection_marks_loss,
+        test_press_window_assigns_roles,
+        test_press_skipped_when_not_playing,
         test_guard_line_recover,
-        test_emergency_kick_fires_for_non_taker,
         test_normal_our_set_play_kick_when_close,
         test_no_dead_force_kick_condition,
         test_opp_set_play_never_kicks_and_keeps_distance,
