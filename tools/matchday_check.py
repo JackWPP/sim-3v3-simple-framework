@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,10 +26,16 @@ API = "https://api.booster.tech"
 TEAM = "Robot妙妙屋"
 
 EXPECTED_PACKAGES = {
-    # name: (file, expected sha256 prefix or None, purpose)
-    "v4.7b-spacekick": ("build/candidates/v47b-spacekick.agent", "dd1937ee", "A 类丢球：我方重启被断"),
-    "v4.11-counterpress": ("build/candidates/v411-counterpress.agent", "a198fb82", "B 类丢球：运动战被穿"),
-    "v4.5b-rollback": ("build/candidates/v4.5b-6fb30100.agent", None, "回滚/控制组"),
+    # name: (file, expected sha256 prefix or None, purpose, required markers, forbidden markers)
+    "v4.7b-spacekick": ("build/candidates/v47b-spacekick.agent", "dd1937ee",
+                        "A 类丢球：我方重启被断", ["_space_kick_target"],
+                        ["press:first", "setplay:emergency_kick", "setplay:force_kick"]),
+    "v4.11-counterpress": ("build/candidates/v411-counterpress.agent", "a198fb82",
+                           "B 类丢球：运动战被穿", ["press:first", "press:lane"],
+                           ["_space_kick_target", "setplay:emergency_kick", "setplay:force_kick"]),
+    "v4.5b-rollback": ("build/candidates/v4.5b-6fb30100.agent", None,
+                       "回滚/控制组", [],
+                       ["press:first", "_space_kick_target", "setplay:emergency_kick"]),
 }
 
 REQUIRED_TOOLS = [
@@ -77,6 +84,22 @@ def curl_json(path: str, token: str) -> dict:
         return {"_error": out[:300]}
 
 
+def package_markers(pkg: Path) -> str:
+    """把 .agent（zip）里的 src 模块文本拼起来，用于机制标记检查。"""
+    try:
+        with zipfile.ZipFile(pkg) as z:
+            chunks = []
+            for n in z.namelist():
+                if n.endswith(("main.py", "player.py", "param.py")):
+                    try:
+                        chunks.append(z.read(n).decode("utf-8", "ignore"))
+                    except Exception:  # noqa: BLE001
+                        continue
+            return "\n".join(chunks)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 class Checker:
     def __init__(self, quick: bool) -> None:
         self.quick = quick
@@ -110,14 +133,24 @@ class Checker:
         self.add("赛后/提交工具齐全", not missing, "缺失: " + ", ".join(missing) if missing else "ok")
 
     def candidates(self) -> None:
-        for name, (rel, sha_prefix, purpose) in EXPECTED_PACKAGES.items():
+        for name, spec in EXPECTED_PACKAGES.items():
+            rel, sha_prefix, purpose, req, forbid = spec
             p = ROOT / rel
             if not p.exists():
                 self.add(f"候选包 {name}", False, f"缺失 {rel}")
                 continue
             digest = sha256_file(p)
             ok = True if sha_prefix is None else digest.startswith(sha_prefix)
-            self.add(f"候选包 {name}", ok, f"{p.stat().st_size}B sha={digest[:12]}… ({purpose})")
+            markers = package_markers(p)
+            miss = [m for m in req if m not in markers]
+            bad = [m for m in forbid if m in markers]
+            ok = ok and not miss and not bad
+            detail = f"{p.stat().st_size}B sha={digest[:12]}… ({purpose})"
+            if miss:
+                detail += f" MISSING={miss}"
+            if bad:
+                detail += f" UNEXPECTED={bad}"
+            self.add(f"候选包 {name}", ok, detail)
 
     def token(self) -> None:
         def validate() -> tuple[bool, str]:
