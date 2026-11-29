@@ -26,6 +26,13 @@ API = "https://api.booster.tech"
 TEAM = "Robot妙妙屋"
 
 EXPECTED_PACKAGES = {
+    "v4.18": {
+        "path": "build/candidates/v418-retain-control.agent",
+        "size": 863098,
+        "sha256": "29b0b2cbbc189fa464dc3444137df1329d33e7db5b6a11d0e5fde15c32e3affe",
+        "required": ["attack:retain", "RETENTION_KICK_RADII_M", "SHOOT_RANGE_M = 3.5"],
+        "forbidden": ["press:first", "setplay:emergency_kick", "_space_kick_target"],
+    },
     # name: (file, expected sha256 prefix or None, purpose, required markers, forbidden markers)
     "v4.7b-spacekick": ("build/candidates/v47b-spacekick.agent", "dd1937ee",
                         "A 类丢球：我方重启被断", ["_space_kick_target"],

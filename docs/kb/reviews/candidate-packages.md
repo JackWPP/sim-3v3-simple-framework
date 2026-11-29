@@ -117,3 +117,8 @@ single mechanism = space-kick only (details: `v47b-clean-spacekick.md` on branch
 - 验证：kick_plan_tests 7/7、check_names/static_check OK、4 场官方回放 replay 4/4 PASS、marker 干净。
 - 上线顺序：**v4.18 第一 → v4.11 第二 → v4.7b 第三**；主指标 retained_per_touch≥8%、lost_per_touch<25%、
   射门距离中位≤4m、≥7m 射门<20%；回滚条件不变。
+
+### v4.18 离线证据（2026-11-30 07:2x）
+- 分支 `v416`（`d818890`，v4.17 受控踢球 + retention 落点）；包 863,098B / sha `29b0b2cb…`；平台 ver55 STAGE 非默认。
+- 落点离线评估（153 次远距离触球）：winnable **24.8% → 41.2%（+16.4pp）**，5/6 场改善；详见 `docs/kb/reviews/v418-evidence.md`。
+- 队列：v4.18 第一 → v4.11 第二 → v4.7b 第三；每轮只 ship 一个、2 场 treatment。
