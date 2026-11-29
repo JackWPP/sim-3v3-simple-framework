@@ -523,6 +523,8 @@ def run_playcheck(
         frame_trace.append({
             "kind": "frame", "t": t, "snap": dict(cur_ctx["snap"]),
             "ball": ball_xy,
+            "tm": [[pid, round(st.pose.x, 3), round(st.pose.y, 3)]
+                   for pid, st in teammates.items() if st.pose is not None],
         })
         checked += 1
         try:
