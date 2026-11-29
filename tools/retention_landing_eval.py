@@ -122,7 +122,7 @@ def v46_target(ball, goal):
             clamp(ball[1] + uy * PROGRESS_AHEAD_M, -HALF_W + MARGIN, HALF_W - MARGIN))
 
 
-def v418_target(ball, goal, kicker, opps):
+def v418_target(ball, goal, kicker, opps, radii=None):
     gx, gy = goal
     ux, uy = unit(gx - ball[0], gy - ball[1])
     base_ang = math.atan2(uy, ux)
@@ -131,7 +131,7 @@ def v418_target(ball, goal, kicker, opps):
     step = int(round(RETENTION_KICK_ANGLE_STEP_DEG))
     for deg in range(-lim, lim + 1, step):
         ang = base_ang + math.radians(deg)
-        for r in RETENTION_KICK_RADII_M:
+        for r in (radii or RETENTION_KICK_RADII_M):
             tx = ball[0] + math.cos(ang) * r
             ty = ball[1] + math.sin(ang) * r
             if abs(tx) > HALF_L - MARGIN or abs(ty) > HALF_W - MARGIN:
@@ -149,7 +149,7 @@ def v418_target(ball, goal, kicker, opps):
     return best
 
 
-def evaluate(uuid: str, our_side: str, matches_dir: Path) -> dict:
+def evaluate(uuid: str, our_side: str, matches_dir: Path, radii=None) -> dict:
     manifest = load_manifest(uuid, matches_dir)
     frames = load_frames(uuid, manifest, matches_dir)
     if not frames:
@@ -190,7 +190,7 @@ def evaluate(uuid: str, our_side: str, matches_dir: Path) -> dict:
             kicker = ball
 
         t46 = v46_target(ball, goal)
-        ret = v418_target(ball, goal, kicker, opps_now)
+        ret = v418_target(ball, goal, kicker, opps_now, radii)
         t418 = ret[1] if ret else t46
 
         f1 = frame_at(fb, times, t + RECEIVER_DELAY)
@@ -255,8 +255,32 @@ def main() -> None:
     ap.add_argument("--matches-dir", default="/tmp/official")
     ap.add_argument("--out", default="docs/kb/reviews/retention-landing-eval.md")
     ap.add_argument("--json-out", default="/tmp/retention_landing_eval.json")
+    ap.add_argument("--sweep", action="store_true", help="sweep retention radius sets")
     args = ap.parse_args()
     md = Path(args.matches_dir)
+    if args.sweep:
+        sets = [
+            ("current 2.2/3.2/4.2", (2.2, 3.2, 4.2)),
+            ("near 1.8/2.6", (1.8, 2.6)),
+            ("near2 1.8/2.6/3.4", (1.8, 2.6, 3.4)),
+            ("mid 2.0/3.0", (2.0, 3.0)),
+            ("mid2 2.0/3.0/4.0", (2.0, 3.0, 4.0)),
+            ("wide 2.2/3.2/4.2/5.2", (2.2, 3.2, 4.2, 5.2)),
+        ]
+        print("| radii set | lenient win | strict win |")
+        print("|---|---|---|")
+        for name, radii in sets:
+            n = l = st = 0
+            for uuid, side in MATCHES:
+                try:
+                    r = evaluate(uuid, side, md, radii)
+                except Exception:
+                    continue
+                n += r["n"]
+                l += r["v418"]["winnable"]
+                st += r["v418"]["strict_winnable"] or 0
+            print(f"| {name} | {l}/{n} ({100.0*l/n:.1f}%) | {st}/{n} ({100.0*st/n:.1f}%) |")
+        return
     results = []
     for uuid, side in MATCHES:
         try:
