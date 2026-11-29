@@ -29,11 +29,21 @@ def run(cmd: list[str], timeout: int = 60) -> str:
 
 
 def token() -> str:
-    if not TOK.exists():
+    def _refresh() -> None:
         run([sys.executable, "tools/champ_token.py"], timeout=90)
+
+    if not TOK.exists():
+        _refresh()
     if not TOK.exists():
         raise SystemExit("no champion token")
-    return TOK.read_text().strip()
+    tok = TOK.read_text().strip()
+    probe = get("/api/v1/credits/balance", tok)
+    if probe.get("code") != 0 or "data" not in probe:
+        _refresh()
+        if not TOK.exists():
+            raise SystemExit("no champion token after refresh")
+        tok = TOK.read_text().strip()
+    return tok
 
 
 def get(path: str, tok: str) -> dict:
