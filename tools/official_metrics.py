@@ -119,6 +119,8 @@ def metrics(detail: dict, manifest: dict, base_dir: str) -> dict:
         "nearest_goal_robot_at_line_frames": keeper_behind_frames,
         "nearest_goal_robot_behind_line_frames": keeper_strict_behind,
         "keeper_median_ball_gap": round(statistics.median(keeper_gaps), 2) if keeper_gaps else None,
+        # alias kept for official_ab_report.py 的历史字段名
+        "nearest_goal_robot_median_ball_gap_m": round(statistics.median(keeper_gaps), 2) if keeper_gaps else None,
         "our_third_no_press_frames": no_press_frames,
     }
 
