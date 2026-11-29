@@ -858,6 +858,23 @@ class Player:
         ty = ay + vy * t
         return tx, ty, dist(pose.x, pose.y, tx, ty), raw_t
 
+    def _ball_velocity_est(self) -> tuple[float, float]:
+        """同帧缓存估计球速度(场地系 m/s)。v4.9/v4.10 共用。"""
+        ctx = self.context
+        ball = ctx.ball if ctx is not None else None
+        if ball is None:
+            self._ball_prev_fb = None
+            return (0.0, 0.0)
+        now = ctx.now
+        prev = getattr(self, "_ball_prev_fb", None)
+        self._ball_prev_fb = (ball.x, ball.y, now)
+        if prev is None:
+            return (0.0, 0.0)
+        dt = now - prev[2]
+        if dt <= 1e-3 or dt > 0.6:
+            return (0.0, 0.0)
+        return ((ball.x - prev[0]) / dt, (ball.y - prev[1]) / dt)
+
     def attack(self, kick_target: tuple[float, float] | None = None) -> None:
         """追球射门。踢向 ``kick_target``(默认对方球门中心)。
 
@@ -1097,6 +1114,18 @@ class Player:
             # v3.0 patch2: 己方侧同理,机器人 |x| 不超过 7.12-0.5。
             if behind[0] < -(half_l - 0.5):
                 behind = (-(half_l - 0.5), behind[1])
+            # v4.10: 近距抢慢球用全向平移(walk_to 远距分支要先转身,0.5s 内只挪
+            # 0.39m;全向可立即移动)。只对慢球/活球生效,重启等待与快球不走这里。
+            bvx, bvy = self._ball_velocity_est()
+            bspeed = math.hypot(bvx, bvy)
+            if (
+                OMNI_DIST < d <= CHASE_OMNI_DIST_M
+                and bspeed < KICK_CHASE_MAX_BALL_SPEED_MPS
+                and not restart_pending
+            ):
+                self.action = "attack:omni_chase"
+                self.omni_move_toward(behind, speed=CHASE_OMNI_SPEED_MPS)
+                return
             self.walk_to(behind)
 
     def _predict_cover_y(self, ball, ball_vel) -> float:

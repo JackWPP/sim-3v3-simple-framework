@@ -182,3 +182,27 @@ corner / free kick），取「我方第一脚触球使 set play 结束（ball_fr
 → 上线后（v4.6）用同一脚本重跑，retention 变化作为「定位球首脚是否更安全」的客观指标，
 并已接入 `tools/official_ab_report.py --retention-baseline/--retention-treatment` 自动对比
 （KEEP 期望 retention 不低于基线、越多越好）。基线 JSON：`docs/kb/reviews/official-restart-retention.json`。
+
+
+---
+
+## §17(v410 分支) v4.10 候选：抢球全向平移（未上线）
+
+依据 `docs/kb/reviews/official-chase-audit.md`：官方 6 场开放比赛里 353 个 loose-ball episode，
+我方「更近」占 54.1%，但率先触球只有 ~19–27%；最近机器人指令速度 1.59 m/s 而 0.5s 实际位移
+仅 0.39m（有效 ~0.78 m/s，且未被对手卡住，中位距离 0.97m）→ 瓶颈是 `walk_to` 远距分支的
+「先转身、零位移」开销（OMNI_DIST=1.0，loose 球典型 1.4m）。
+
+改动（v410 分支，基线 = v46 tip）：
+- `src/param.py`：`KICK_CHASE_MAX_BALL_SPEED_MPS=1.2`、`CHASE_OMNI_DIST_M=2.6`、`CHASE_OMNI_SPEED_MPS=1.7`。
+- `src/player.py`：新增 `Player._ball_velocity_est()`；`attack()` 的「非踢球追球」分支在
+  `OMNI_DIST < d_ball <= CHASE_OMNI_DIST_M` 且球速<1.2 且非重启等待时，改用
+  `omni_move_toward(behind_ball, speed=CHASE_OMNI_SPEED_MPS)`，`action="attack:omni_chase"`。
+
+门禁：decision_tests 新增 2 项（近距慢球必须走 omni、远球必须不走）→ 10/10 PASS；
+py_compile / check_names / static_check 全绿；官方回放 4 场 replay 门禁见 /tmp/gate_v410.log。
+候选包 `build/candidates/v410-omnichase.agent`，862926B，sha256 `d3e5488108f5ea20eadabb4b25103c5018b584c969cfb8707a2e7c9c625340ea`。
+
+上线顺序（一次一个变量）：先官方第 5 轮验证 v4.6 → 再在 v4.9（kick 门控）与 v4.10（抢球全向）间按
+`official_kick_audit` 命中率（基线 47%）与 loose-ball 抢球率（基线 54.1% 更近 / ~19–27% 先触）挑影响更大的一个上线，
+另一项留到下一场；v4.7 retention、v4.8 力度/落点排后。

@@ -66,6 +66,8 @@ from src.param import (  # noqa: E402
     SET_PLAY_EMERGENCY_KICK_S,
     SET_PLAY_EMERGENCY_REACH_M,
     SET_PLAY_NEAR_BALL_M,
+    CHASE_OMNI_DIST_M,
+    CHASE_OMNI_SPEED_MPS,
 )
 
 OUR_TEAM = 1
@@ -329,6 +331,41 @@ def test_guard_clear_ball_near_goal() -> None:
     assert backend.kicks, "keeper should have started a clear kick"
 
 
+def test_attack_uses_omni_chase_for_nearby_slow_ball() -> None:
+    """v4.10: 1.0 < d <= CHASE_OMNI_DIST_M 的慢球用全向平移追(不等转身)。"""
+    poses = {1: (-1.0, 0.0), 2: (-4.0, 2.0), 3: (-4.0, -2.0)}
+    players, backend = make_players(poses)
+    ctx = make_context(
+        now=70.0, ball=(1.2, 0.3), teammates=poses,
+        game=playing_game(set_play=SetPlay.NONE, kicking_team=255),
+    )
+    p = players[0]
+    p.context = ctx
+    p._ball_prev_fb = (1.2 - 0.05 / 30.0, 0.3, 70.0 - 1.0 / 30.0)
+    p.attack()
+    assert p.action == "attack:omni_chase", p.action
+    assert backend.velocities, "omni chase must command velocity"
+    assert not backend.kicks
+    vx, vy, _ = backend.velocities[-1]
+    assert abs(vx) + abs(vy) > 0.1
+
+
+def test_attack_far_ball_keeps_normal_walk() -> None:
+    """v4.10 反向:超出 CHASE_OMNI_DIST_M 时不走 omni 分支。"""
+    poses = {1: (-1.0, 0.0), 2: (-4.0, 2.0), 3: (-4.0, -2.0)}
+    players, backend = make_players(poses)
+    far = CHASE_OMNI_DIST_M + 1.5
+    ctx = make_context(
+        now=80.0, ball=(far, 0.0), teammates=poses,
+        game=playing_game(set_play=SetPlay.NONE, kicking_team=255),
+    )
+    p = players[0]
+    p.context = ctx
+    p._ball_prev_fb = (far - 0.05 / 30.0, 0.0, 80.0 - 1.0 / 30.0)
+    p.attack()
+    assert p.action != "attack:omni_chase", p.action
+
+
 def main() -> int:
     tests = [
         test_guard_line_recover,
@@ -339,6 +376,8 @@ def main() -> int:
         test_stopped_phase_is_really_still,
         test_our_kickoff_passes_to_receiver,
         test_guard_clear_ball_near_goal,
+        test_attack_uses_omni_chase_for_nearby_slow_ball,
+        test_attack_far_ball_keeps_normal_walk,
     ]
     failed = 0
     for fn in tests:
