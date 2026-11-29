@@ -11,7 +11,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import datetime
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -35,6 +37,17 @@ REQUIRED_TOOLS = [
     "tools/decide_next_version.py", "tools/ship_now.py", "tools/champ_token.py",
     "tools/official_round_watch.py", "tools/official_metrics.py",
 ]
+
+
+def parse_iso(ts: str) -> float:
+    """ISO8601 -> epoch；容错 Z 后缀与微秒。"""
+    if not ts:
+        return 0.0
+    t = ts.strip().replace("Z", "+00:00")
+    try:
+        return datetime.datetime.fromisoformat(t).timestamp()
+    except Exception:  # noqa: BLE001
+        return 0.0
 
 
 def sha256_file(p: Path) -> str:
@@ -81,6 +94,7 @@ class Checker:
             self.online_default()
             self.next_match()
         self.watcher()
+        self.ab_window()
         self.artifacts()
         self.report()
         return 0 if all(ok for _, ok, _ in self.results) else 1
@@ -152,6 +166,32 @@ class Checker:
         rc, out = run(["pgrep", "-af", "official_round_watch.py"])
         pids = [ln for ln in out.splitlines() if ln.strip()]
         self.add("官方轮次 watcher 在跑", bool(pids), pids[0][:140] if pids else "未运行")
+
+    def ab_window(self) -> None:
+        """watching 的 AB treatment 起点必须不早于最新一次上线（否则旧场次混进 treatment）。"""
+        state_p = Path("/tmp/.ship-state.json")
+        if not state_p.exists():
+            self.add("AB 窗口=最新上线", False, "无 /tmp/.ship-state.json")
+            return
+        try:
+            shipped = json.loads(state_p.read_text()).get("shipped_at", "")
+        except Exception:  # noqa: BLE001
+            self.add("AB 窗口=最新上线", False, "ship-state 解析失败")
+            return
+        rc, out = run(["pgrep", "-af", "official_round_watch.py --minutes"])
+        m = re.search(r"--ab-since\s+(\S+)", out)
+        if not m:
+            self.add("AB 窗口=最新上线", False, "watcher 未运行或缺少 --ab-since")
+            return
+        since = m.group(1)
+        if since == "auto":
+            self.add("AB 窗口=最新上线", True, f"auto（ship-state={shipped}）")
+            return
+        # 允许 15 分钟误差：watcher 的 since 通常取 code create_time（略早于上传完成时间），
+        # 只要同一次上线的两个时间戳即可；跨版本则差数小时，会被抓出。
+        ok = bool(shipped) and parse_iso(since) >= parse_iso(shipped) - 900
+        self.add("AB 窗口=最新上线", ok,
+                 f"watcher since={since} ship-state={shipped}" + ("" if ok else " -> 需用 --ab-since auto 重启 watcher"))
 
     def artifacts(self) -> None:
         need = [

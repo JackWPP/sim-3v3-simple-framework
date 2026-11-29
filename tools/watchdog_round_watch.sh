@@ -19,7 +19,7 @@ while :; do
     nohup setsid python3 -u tools/official_round_watch.py \
       --minutes 400 --interval 60 \
       --ab-baseline docs/kb/reviews/official-baseline-metrics.json \
-      --ab-since 2026-11-29T18:30:53Z \
+      --ab-since auto \
       --ab-out docs/kb/reviews/official-ab-v46.md \
       --rollback-agent build/candidates/v4.5b-6fb30100.agent \
       --rollback-name com.example.lqinternalmatch-v4.5b-rollback \
