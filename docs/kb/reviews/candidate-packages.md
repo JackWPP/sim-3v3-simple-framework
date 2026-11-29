@@ -73,3 +73,9 @@ single mechanism = space-kick only (details: `v47b-clean-spacekick.md` on branch
 - 上线条件（预注册）：先按决策树验证 v4.7b；若 v4.7b 保留后再评估本包；
   若 v4.7b 被回滚 → 重建 v4.13-clean（v4.6 基线 + retention 单机制）单独验证。
 - 主指标：己方三区 ≤35%、对方三区触球 ≥20%、retention ≥55%。
+
+## 5. 踢球力量校准（round 57）
+- 实测：power≤3 ≈ 1.4–2.6m 位移；power 5 ≈ 3m；power ≥6.5 中位 3.4–7.3m、p90 达 7–10m（561+ 样本，见
+  `docs/kb/reviews/kick-power-calibration.md`）。
+- 行动项：v4.7b 的 pass 半径上限由 5.5m 收敛到 3.0m（或对 >3m 落点改用 ≥6 power 并接受误差）；
+  v4.13 的 r≤3.2 映射可用、r=4.2 略偏低。**待 v4.6 官方比赛数据回来后再决定是否重建候选包**。
