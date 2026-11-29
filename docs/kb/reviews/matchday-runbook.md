@@ -97,3 +97,16 @@ watcher 每轮会调用 `tools/auto_scout_next.py`（每小时节流一次）：
 结果标记在 `round-<uuid8>.md` 标题：`code=v4.5b|v4.6|ambiguous`。
 `ambiguous` 时不得把该场计入 v4.6 的 A/B treatment（round 56 实测：v4.5b/v4.6 在回放里
 行为差异过小，通常只能判 ambiguous，见 code-binding-note.md §6）。
+
+## 1.6 预置代码版本（截至 round 60）
+| version | display_name | sha256 | 状态 |
+|---|---|---|---|
+| 50 | com.example.lqinternalmatch-v4.6 | a40ae0456f18… | **线上默认** |
+| 52 | …-v4.7b-STAGE | dd1937eec688… | 非默认，候选（A 类定位球） |
+| 53 | …-v4.11-STAGE | a198fb82db4c… | 非默认，候选（B 类反抢） |
+| 54 | …-v4.17-STAGE | 4b1bd3cea91c… | 非默认，候选（受控踢球） |
+
+切换命令（只切一个，等 2 场 treatment）：
+```bash
+python3 tools/ship_now.py build/candidates/<pkg>.agent --display-name com.example.lqinternalmatch-<ver>
+```
