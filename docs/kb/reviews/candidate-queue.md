@@ -1,0 +1,63 @@
+# 候选队列与上线/评估协议（预注册）
+
+> 目的：官方 SWISS 剩余 ~11 轮，每轮只有 1 场比赛的验证机会。为避免「一次改多个变量」和赛后拍脑袋，
+> 本文件预注册：上线顺序、每场必须跑的工具、KEEP/ITERATE/ROLLBACK 的判定阈值。
+> 任何阈值调整必须在本文件里改并写明理由，不能赛后临时放宽。
+
+## 1) 上线顺序（一次只证明一个变量）
+
+| 顺序 | 候选 | 包 | sha256（前 8） | 预期改善 | 验证指标 |
+|---|---|---|---|---|---|
+| 1 | v4.9 kick 球速门控 | `build/candidates/v49-kickgate.agent` | `f9be6e5b` | 踢球空转（47% 命中率）减少 | `kick 命中率` |
+| 2 | v4.8 前场力度/落点 | `build/candidates/v48-attack.agent` | `dd994231` | 射门代理占比（7.2%）、射门距离（7.74m） | `射门代理占比`、`射门距离中位` |
+| 3 | v4.7 定位球找空间 | `build/candidates/v47-spacekick.agent` | `69080d4a` | 重启二点保持率（54.7%） | `重启二点保持率` |
+| — | v4.10 抢球全向（备份，已上传 ver51 非默认） | `build/candidates/v410-omnichase.agent` | `d3e54881` | 开放球争抢 | `kick/heuristics`（round 25 已降级：65% 争抢胜率说明不是瓶颈） |
+
+基线：v4.6（当前线上默认，version 50，sha `a40ae045`）。
+
+## 2) 每场固定动作（自动化程度）
+
+比赛结束后 watcher（`tools/official_round_watch.py`）会自动：下载回放 → official_metrics → official_ab_report → 写 `## 判定`。
+**新增（必须手工/半自动跑）**：
+
+```bash
+# 1) 单场扩展评估（kick 命中率/二点保持率/射门代理/门将越线 与 baseline 对比）
+python3 tools/eval_candidate.py --uuid <uuid> --out docs/kb/reviews/eval-<uuid8>.md
+```
+
+`eval_candidate.py` 的 baseline 自动取「finished_at < /tmp/.ship-state.json 的 shipped_at」的归档场次。
+
+## 3) 判定阈值（预注册）
+
+| 指标 | 通过条件 | 说明 |
+|---|---|---|
+| 我方罚单/场 | ≤ baseline 中位 + 0.5 | 纪律不回归 |
+| 门将越线帧/场 | ≤ max(2, baseline 中位 × 50%) | v4.6 的门线恢复 |
+| kick 命中率 | ≥ baseline（v4.9 目标 +5pp） | 踢球是否真的执行 |
+| 重启二点保持率 | ≥ baseline（v4.7 目标 +8pp） | 定位球第一脚质量 |
+| 射门代理占比 | ≥ baseline（v4.8 目标 +3pp） | 触球是否形成射门 |
+| 赛果 | 非负（胜/平） | 结果不劣化 |
+
+**建议映射**：
+- `KEEP`：全部指标 PASS 且赛果非负 → 保持该版本为默认，进入下一个候选。
+- `ITERATE`：赛果非负但 1–3 项指标 FAIL → 保留版本再跑 1 场（小样本确认），或按 FAIL 指标微调后再上。
+- `ROLLBACK`：赛果为负且 ≥2 项指标 FAIL，或出现 ≥2 张「策略类」罚单（R-06/R-07/M-02/inactive/fallen）：立即回滚到 v4.6 或 v4.5b-rollback，并归档复盘。
+
+## 4) 上线 / 回滚命令（已验证）
+
+```bash
+# 上线（一键：token → upload-url → OSS → codes 注册 → 校验默认 sha → ship-state）
+python3 tools/ship_now.py build/candidates/<pkg>.agent --display-name com.example.lqinternalmatch-<ver>
+
+# 非默认上传（备份/预置，不参与比赛）
+python3 tools/ship_now.py build/candidates/<pkg>.agent --display-name <name> --no-default
+
+# 回滚
+python3 tools/ship_now.py build/v46-final.agent --display-name com.example.lqinternalmatch-v4.6-rollback
+```
+
+## 5) 当前状态（round 26 记录）
+
+- 线上默认：v4.6（version 50）。v4.10 已非默认上传（version 51）。
+- 官方第 5 轮 vs 123_2016：scheduled `2026-11-30T03:00:00Z`（北京 11:00），watcher PID 2081019 在线。
+- 赛后第一场：跑 `eval_candidate.py`，按上面协议决定是否切 v4.9。
