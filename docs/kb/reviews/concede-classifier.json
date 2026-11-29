@@ -1,0 +1,215 @@
+{
+ "window_s": 25.0,
+ "total": {
+  "A": 2,
+  "B": 3,
+  "C": 12
+ },
+ "matches": [
+  {
+   "file": "1cdb70c3-b8f1-4377-a013-54d7abab1976-manifest.json",
+   "side": "home",
+   "goals": [
+    {
+     "goal_t": 653.7,
+     "cat": "C",
+     "setup": "throw_in_setup",
+     "setup_side": "away",
+     "dt_setup": 193.57,
+     "touches_window": 4,
+     "touches_ours": 2,
+     "touches_theirs": 2
+    }
+   ]
+  },
+  {
+   "file": "3c91cebb-3f73-4def-95cc-0783bf1cdcb6-manifest.json",
+   "side": "home",
+   "goals": []
+  },
+  {
+   "file": "79ed9bb6-7c3d-41a6-bd0e-4b7b496bae9d-manifest.json",
+   "side": "away",
+   "goals": [
+    {
+     "goal_t": 88.37,
+     "cat": "B",
+     "setup": "throw_in_setup",
+     "setup_side": "home",
+     "dt_setup": 16.96,
+     "touches_window": 3,
+     "touches_ours": 1,
+     "touches_theirs": 2
+    },
+    {
+     "goal_t": 146.11,
+     "cat": "C",
+     "setup": "throw_in_setup",
+     "setup_side": "home",
+     "dt_setup": 74.69,
+     "touches_window": 11,
+     "touches_ours": 5,
+     "touches_theirs": 6
+    },
+    {
+     "goal_t": 724.88,
+     "cat": "B",
+     "setup": "throw_in_setup",
+     "setup_side": "home",
+     "dt_setup": 19.34,
+     "touches_window": 4,
+     "touches_ours": 2,
+     "touches_theirs": 2
+    }
+   ]
+  },
+  {
+   "file": "890adfc4-92d1-4055-a251-d664a847ba48-manifest.json",
+   "side": "away",
+   "goals": [
+    {
+     "goal_t": 321.26,
+     "cat": "A",
+     "setup": "goal_kick_setup",
+     "setup_side": "away",
+     "dt_setup": 15.28,
+     "touches_window": 3,
+     "touches_ours": 1,
+     "touches_theirs": 2
+    }
+   ]
+  },
+  {
+   "file": "9f2616b3-2e6c-4fe5-9c82-211bf6f6c10b-manifest.json",
+   "side": "away",
+   "goals": [
+    {
+     "goal_t": 203.51,
+     "cat": "A",
+     "setup": "goal_kick_setup",
+     "setup_side": "away",
+     "dt_setup": 22.87,
+     "touches_window": 3,
+     "touches_ours": 1,
+     "touches_theirs": 2
+    },
+    {
+     "goal_t": 711.56,
+     "cat": "B",
+     "setup": "throw_in_setup",
+     "setup_side": "home",
+     "dt_setup": 15.78,
+     "touches_window": 4,
+     "touches_ours": 2,
+     "touches_theirs": 2
+    }
+   ]
+  },
+  {
+   "file": "c19234dd-6bd4-4441-996c-2718dd1466cf-manifest.json",
+   "side": "home",
+   "goals": [
+    {
+     "goal_t": 49.9,
+     "cat": "C",
+     "setup": null,
+     "setup_side": null,
+     "dt_setup": null,
+     "touches_window": 6,
+     "touches_ours": 3,
+     "touches_theirs": 3
+    },
+    {
+     "goal_t": 98.58,
+     "cat": "C",
+     "setup": null,
+     "setup_side": null,
+     "dt_setup": null,
+     "touches_window": 4,
+     "touches_ours": 2,
+     "touches_theirs": 2
+    },
+    {
+     "goal_t": 202.44,
+     "cat": "C",
+     "setup": null,
+     "setup_side": null,
+     "dt_setup": null,
+     "touches_window": 1,
+     "touches_ours": 0,
+     "touches_theirs": 1
+    },
+    {
+     "goal_t": 264.07,
+     "cat": "C",
+     "setup": null,
+     "setup_side": null,
+     "dt_setup": null,
+     "touches_window": 6,
+     "touches_ours": 3,
+     "touches_theirs": 3
+    },
+    {
+     "goal_t": 312.98,
+     "cat": "C",
+     "setup": null,
+     "setup_side": null,
+     "dt_setup": null,
+     "touches_window": 4,
+     "touches_ours": 2,
+     "touches_theirs": 2
+    },
+    {
+     "goal_t": 363.63,
+     "cat": "C",
+     "setup": null,
+     "setup_side": null,
+     "dt_setup": null,
+     "touches_window": 5,
+     "touches_ours": 2,
+     "touches_theirs": 3
+    },
+    {
+     "goal_t": 414.69,
+     "cat": "C",
+     "setup": null,
+     "setup_side": null,
+     "dt_setup": null,
+     "touches_window": 6,
+     "touches_ours": 3,
+     "touches_theirs": 3
+    },
+    {
+     "goal_t": 483.73,
+     "cat": "C",
+     "setup": null,
+     "setup_side": null,
+     "dt_setup": null,
+     "touches_window": 4,
+     "touches_ours": 2,
+     "touches_theirs": 2
+    },
+    {
+     "goal_t": 538.59,
+     "cat": "C",
+     "setup": null,
+     "setup_side": null,
+     "dt_setup": null,
+     "touches_window": 5,
+     "touches_ours": 3,
+     "touches_theirs": 2
+    },
+    {
+     "goal_t": 588.29,
+     "cat": "C",
+     "setup": null,
+     "setup_side": null,
+     "dt_setup": null,
+     "touches_window": 3,
+     "touches_ours": 1,
+     "touches_theirs": 2
+    }
+   ]
+  }
+ ]
+}
