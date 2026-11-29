@@ -73,3 +73,14 @@ python3 tools/online_submit.py build/candidates/v4.5b-6fb30100.agent \
 - 构建：`build/com.example.lqinternalmatch-1.1.0.agent`，862109B，sha256 `4d4785019863b32ce6bc0c31e74a97ec6cae8f8889e4bcac48dd30bdcc4b748d`（镜像 agent-dev:0.9.17-alpha-humble，已重新 pull）。
 
 上线顺序（登录后）：先 v4.6（本轮取证修复，风险最小）→ 观察 2 轮（公开回放复盘）；若纪律/防守仍差再考虑 v5.0-final2（已上传 ver49）。回滚包：v4.5b-6fb30100.agent。
+
+## 7. 登录后自动上线（autoship）与官方轮次监控（无需登录）
+
+- `tools/autoship.py`：轮询 champion 登录态（`/tmp/.champ_token` 或 CDP 抓取），token 一出现就自动 `online_submit.py` 上传 v4.6 并校验 codes 列表默认版本，日志 `/tmp/autoship.log`。启动：
+  ```bash
+  nohup python3 tools/autoship.py --agent build/com.example.lqinternalmatch-1.1.0.agent \
+      --display-name com.example.lqinternalmatch-v4.6 --sha256 4d4785019863b32ce6bc0c31e74a97ec6cae8f8889e4bcac48dd30bdcc4b748d \
+      --minutes 720 > /tmp/autoship.out 2>&1 &
+  ```
+- `tools/official_round_watch.py`：只用公开 API 轮询官方比赛，发现新的 finished 场次就下载回放到 `/tmp/official/` 并追加一行到 `/tmp/official-rounds.md`（不需要登录）。SWISS 15 轮（截止 2026-12-01T15:59Z），每轮结束可自动取证。
+- 登录窗口：`/home/xgx/champ-profile` 的 Chrome 已开在 champion 页面（CDP 9222），用户登录后 autoship 会自行完成上传，无需人工再操作。
