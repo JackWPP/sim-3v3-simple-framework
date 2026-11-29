@@ -317,6 +317,27 @@ def test_our_kickoff_passes_to_receiver() -> None:
     assert power > 0
 
 
+def test_guard_lateral_omni_tracks_ball() -> None:
+    """Keeper must use omni lateral movement (no turn-first) when the ball is
+    wide of its current y in our half -- v4.6 regression test for the
+    lateral-tracking gap found in official replays."""
+    poses = {1: (-6.5, -0.5), 2: (-5.0, 2.0), 3: (0.0, 0.0)}
+    players, backend = make_players(poses)
+    ctx = make_context(
+        ball=(-5.5, 1.0),
+        teammates=poses,
+        game=playing_game(),
+    )
+    for p in players:
+        p.context = ctx
+    keeper = players[0]
+    keeper.guard(ball_vel=(0.0, 1.2))
+    assert keeper.action == "guard:omni_home", keeper.action
+    vx, vy, _ = backend.velocities[-1]
+    assert vy > 0.5, f"lateral velocity must be positive (toward ball y), got vy={vy}"
+    assert abs(vx) < abs(vy), f"lateral move should dominate, got vx={vx} vy={vy}"
+
+
 def test_guard_clear_ball_near_goal() -> None:
     """Ball rolling right at our keeper -> keeper must clear it, not just block."""
     poses = {1: (-6.2, 0.2), 2: (-3.0, 2.0), 3: (2.0, -1.0)}
@@ -400,6 +421,7 @@ def main() -> int:
         test_stopped_phase_is_really_still,
         test_our_kickoff_passes_to_receiver,
         test_guard_clear_ball_near_goal,
+        test_guard_lateral_omni_tracks_ball,
         test_v47_space_kick_avoids_blocked_forward_lane,
         test_v47_space_kick_not_into_own_goal,
     ]

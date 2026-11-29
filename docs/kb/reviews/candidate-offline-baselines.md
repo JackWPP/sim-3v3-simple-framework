@@ -38,3 +38,7 @@
 ## 门将横移执行层（未立项）
 - 初审：`docs/kb/reviews/keeper-track-audit.md`（6 场；latv p50≈0、p90 0.15–0.64 m/s；口径待收紧）。
 - 决定：暂不立项，比赛恢复并消化 v4.18/v4.11 后再作为第一优先。
+
+## 门将严口径复核（round 70）
+- 只统计正朝我方门飞来的球（t≤0.8s、|predicted y|<1.3）：183 帧 on-target，gap>0.6m 占 45.4%，**物理不可及仅 8.2%**。
+- v4.6 guard 已含 predict+omni 横移，残差为执行层；**不立项 v4.19**，加回归测试锁行为（`test_guard_lateral_omni_tracks_ball`）。
