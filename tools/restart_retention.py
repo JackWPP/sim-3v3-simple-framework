@@ -57,8 +57,12 @@ def nearest_robot(frame: dict, ours: str):
     return best
 
 
-def analyse(uuid: str, detail: dict, manifest: dict, base_dir: str) -> dict | None:
-    ours = "home" if (detail.get("home_team") or {}).get("name") == OUR_NAME else "away"
+def analyse(uuid: str, detail: dict, manifest: dict, base_dir: str, team_name: str = OUR_NAME) -> dict | None:
+    home_name = (detail.get("home_team") or {}).get("name")
+    away_name = (detail.get("away_team") or {}).get("name")
+    if team_name not in (home_name, away_name):
+        return None
+    ours = "home" if home_name == team_name else "away"
     attack_sign = 1.0 if ours == "home" else -1.0
     spans = {}
     for seg in manifest.get("segments") or []:
@@ -130,6 +134,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default="/tmp/official")
     ap.add_argument("--json", default=None)
+    ap.add_argument("--team-name", default=OUR_NAME)
     a = ap.parse_args()
     rows = []
     for mp in sorted(glob.glob(os.path.join(a.dir, "*-manifest.json"))):
@@ -139,11 +144,12 @@ def main() -> int:
             continue
         try:
             detail = json.load(open(dp))
+            detail = detail.get("data") or detail
             manifest = json.load(open(mp))
         except Exception:
             continue
         base = os.path.join(a.dir, f"{uuid}-segments")
-        r = analyse(uuid, detail, manifest, base)
+        r = analyse(uuid, detail, manifest, base, a.team_name)
         if r:
             rows.append(r)
             print(
