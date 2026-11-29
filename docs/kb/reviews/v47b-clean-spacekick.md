@@ -52,3 +52,18 @@ Ship v4.7b only if the post-round concede classification has **A ≥ 1** (own-re
 concessions). After shipping, judge over ≥2 official matches: keep if own-restart
 concessions = 0 and restart-retention ≥55%; roll back to v4.6 on any single match with
 ≥4 conceded or ≥2 strategy penalties.
+
+## Offline evaluation on real restart layouts (round 42)
+
+`tools/spacekick_offline_eval.py` reconstructs every own-third official restart from the
+archived replays (opponent layout at the placement-complete frame, ball in team view) and
+compares the v4.6 fallback versus v4.7b on the **whole-lane clearance** metric:
+
+- n = 27 own-third restarts (goal kicks / throw-ins / corners) across the archived official
+  matches; v4.6 median lane clearance **1.92 m** → v4.7b **3.23 m**;
+- 12 of the 17 blocked restarts (v4.6 lane < 2.4 m) become clear (≥2.4 m) with v4.7b;
+- 5 remain blocked (no safe lane exists with 3 opponents around);
+- 0 restarts become newly blocked (the 3 "worse by >0.3 m" cases already had 6.0–7.8 m
+  clearance, i.e. no functional regression).
+
+Report: `docs/kb/reviews/spacekick-offline-eval.md`.
