@@ -380,7 +380,7 @@ def _set_play_kick_plan(
             if active_ids is not None and mate_id not in active_ids:
                 continue
             d = dist(ball.x, ball.y, mate_state.pose.x, mate_state.pose.y)
-            if d <= 0.8 or d >= best:
+            if d <= SET_PLAY_PASS_MIN_DIST_M or d >= best:
                 continue
             # v2.3:落点里收、避边线至少 1.2m,y 向中路拉,降低第一脚出界 retake。
             tx = clamp(mate_state.pose.x, -half_length + 1.2, half_length - 1.2)
@@ -1120,6 +1120,8 @@ def _act_our_set_play(context: Context, players: list[Player], store) -> None:
         store.ready_assignment = None
         # v3.3d(a): 记录摆球点,用于判断第一脚是否已完成。
         store.set_play_ball_start = (ball.x, ball.y)
+        # v4.6: 记录进入定位球阶段的时间, 用于到了不踢兜底
+        store.set_play_phase_since = context.now
     # v2.6:不再只选「离球最近」,改为「到球后方接近点(ball-kick_dir*1.0)最近」
     # 者优先并排除门将:线上 20c6a6cb 多次 12-32s 才完成第一脚,贴边线球
     # 最近者常绕不过来。probe 计划只用来自算 kick_dir,真正踢球方向下面重算。
@@ -1171,6 +1173,14 @@ def _act_our_set_play(context: Context, players: list[Player], store) -> None:
             _field_point(context, rx, ry, 0.35),
             speed=SET_PLAY_TAKER_RETREAT_SPEED_MPS,
         )
+    elif (
+        dist(taker.pose.x, taker.pose.y, ball.x, ball.y) > SET_PLAY_NEAR_BALL_M
+        and context.now - getattr(store, 'set_play_phase_since', context.now) > SET_PLAY_FORCE_KICK_S
+        and dist(taker.pose.x, taker.pose.y, ball.x, ball.y) <= SET_PLAY_FORCE_REACH_M
+    ):
+        # v4.6(P0): 定位球 2.5s 内未完成第一脚且 taker 已在 2.0m 内 -> 直接踢,不再等完美走位
+        taker.action = 'setplay:force_kick'
+        taker.kick(kick_dir, power)
     elif dist(taker.pose.x, taker.pose.y, ball.x, ball.y) > SET_PLAY_NEAR_BALL_M:
         # 先绕到球的"踢球侧"(贴边线时会被夹进场内,足够接近后下一帧直接踢)。
         approach = _field_point(

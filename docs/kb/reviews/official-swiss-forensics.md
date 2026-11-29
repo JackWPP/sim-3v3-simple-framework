@@ -58,3 +58,18 @@ python3 tools/online_submit.py build/candidates/v4.5b-6fb30100.agent \
 
 官方 SWISS 不消耗 credits；每次切默认代码后，用公开 API 复盘下一轮（无需登录）：
 `GET https://api.booster.tech/api/v1/competition/matches?player_id=e60b5555-ca10-4ffc-a099-6bf925822fd2&source=OFFICIAL&ordering=-created_at`
+
+## 6. v4.6 候选（2026-11-30 00:47 构建，待登录上传）
+
+基线 v4.5b + 3 处最小改动：
+
+1. **我方定位球"到了不踢"兜底**（`src/main.py::_act_our_set_play`）：进入定位球阶段 >2.5s 且 taker 距球 ≤2.0m 时，直接按 `_set_play_kick_plan` 的方向/力度踢出（`setplay:force_kick`），不再绕到球后等完美站位。对应 890adfc4 / 9f2616b3 的 5s 白等。
+2. **第一脚短传门限收紧**（`src/param.py`）：`SET_PLAY_PASS_OPP_CLEAR_M 1.6→2.4`（落点 2.4m 内不得有对手）、`SET_PLAY_PASS_MIN_DIST_M=2.5`（太近的短传一律不做）。对应 9f2616b3 的 202s 中场被抢断远射。
+3. **门将门线保护**（`src/player.py::guard`）：任何情况下 `pose.x < -(half_l-0.05)` 时 `guard:line_recover` 以 omni 2.0m/s 回到 -(half_l-0.7)、y 限 ±1.0；不再允许停在门线后方（9f2616b3 711s 门将在 x=-7.4）。
+
+验证（离线）：
+- `py_compile` + `tools/check_names.py` CHECK_OK + `tools/static_check.py` STATIC_CHECK_OK；
+- `tools/replay_playcheck.py` 对 4 场 SWISS 官方回放逐帧重放：**4/4 PASS、0 异常、冻结窗口 0**（/tmp/offarch）；
+- 构建：`build/com.example.lqinternalmatch-1.1.0.agent`，862109B，sha256 `4d4785019863b32ce6bc0c31e74a97ec6cae8f8889e4bcac48dd30bdcc4b748d`（镜像 agent-dev:0.9.17-alpha-humble，已重新 pull）。
+
+上线顺序（登录后）：先 v4.6（本轮取证修复，风险最小）→ 观察 2 轮（公开回放复盘）；若纪律/防守仍差再考虑 v5.0-final2（已上传 ver49）。回滚包：v4.5b-6fb30100.agent。

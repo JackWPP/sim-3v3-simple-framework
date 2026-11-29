@@ -190,6 +190,10 @@ SUPPORT_DEF_LATERAL_M = 1.5    # 防守支援的横向偏移
 
 # 我方定位球：主罚距球小于该距离开始踢。
 SET_PLAY_NEAR_BALL_M = 2.2
+# v4.6(P0, 官方赛取证): 我方定位球摆球后超过 2.5s 且已在 2.0m 内，就不再绕到球后
+SET_PLAY_FORCE_KICK_S = 2.5
+SET_PLAY_FORCE_REACH_M = 2.0
+SET_PLAY_PASS_MIN_DIST_M = 2.5  # v4.6: 短传必须>=2.5m
 # 我方定位球：接应队员前插距离。
 SET_PLAY_RECEIVER_AHEAD_M = 3.5
 # v2.6:主罚选择改为「到球后方接近点最近」者,接近点=ball-kick_dir*该距离(m),
@@ -212,7 +216,7 @@ SET_PLAY_PASS_OFFLINE_M = 1.0
 SET_PLAY_LATERAL_POWER = 3.2
 # v2.14:定位球第一脚落点距最近对手至少该值(m),避免传到被对手站住的中场
 # (analyst 第 7 场复盘:界外球/门球第一脚多次直接送给对手形成远射)。
-SET_PLAY_PASS_OPP_CLEAR_M = 1.6
+SET_PLAY_PASS_OPP_CLEAR_M = 2.4  # v4.6: 1.6->2.4, 第一脚不得传到对手 2.4m 内(官方赛 3 球被中场拦截)
 
 # ======================================================================
 # 站位 / 避让

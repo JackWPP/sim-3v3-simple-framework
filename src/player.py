@@ -1177,6 +1177,15 @@ class Player:
             # v4.1:门将若被挤到门线外(x<-6.9),立刻回到场内 -6.0。
             if self.pose.x < -(half_l - KEEPER_LINE_INSET_M) - 0.1:
                 home = (-(half_l - 1.0), home[1])
+            # v4.6(P1, SWISS 官方赛取证): 门将绝不允许停在球门线后方。
+            # 对 lyrics 的第 3 球: 门将出击后停在 x=-7.4(球门线后),球穿门。
+            if self.pose.x < -(half_l - 0.05):
+                self.action = "guard:line_recover"
+                self.omni_move_toward(
+                    (-(half_l - 0.7), clamp(self.pose.y, -1.0, 1.0)),
+                    speed=KEEPER_TRACK_SPEED_MPS,
+                )
+                return
 
         # 待命朝向:朝球(便于快速反应);球不可见则朝对方门方向(默认 0)。
         face = 0.0
