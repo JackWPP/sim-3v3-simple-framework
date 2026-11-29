@@ -107,8 +107,14 @@ def metrics(detail: dict, manifest: dict, base_dir: str) -> dict:
             dmin = min(math.hypot(p[0] - ball[0], p[1] - ball[1]) for _, p in ours_r)
             if dmin > 2.5:
                 no_press_frames += 1
+    detail_finished = (data.get("result") or {}).get("finished_at")
     return {
         "uuid": manifest.get("matchId") or "",
+        "created_at": data.get("created_at"),
+        # 官方轮次会提前建赛(created_at 早于 ship 时间),A/B 窗口必须用完赛时间。
+        "finished_at": detail_finished
+        or data.get("finished_at")
+        or data.get("created_at"),
         "ours": ours,
         "gf": gf, "ga": ga,
         "result": "W" if (gf or 0) > (ga or 0) else ("D" if gf == ga else "L"),

@@ -56,8 +56,9 @@ def load_dates(archive_dir: str) -> dict[str, str]:
         try:
             d = json.load(open(os.path.join(archive_dir, name)))
             uid = d.get("match_uuid") or d.get("id")
-            if uid and d.get("created_at"):
-                out[uid] = d["created_at"]
+            finished = ((d.get("result") or {}).get("finished_at")) or d.get("finished_at") or d.get("created_at")
+            if uid and finished:
+                out[uid] = finished
         except Exception:
             continue
     return out
