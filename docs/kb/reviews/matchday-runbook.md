@@ -88,3 +88,11 @@ watcher 每轮会调用 `tools/auto_scout_next.py`（每小时节流一次）：
   `docs/kb/reviews/scout-<对手名>.md`（比分/触球/罚单/重启类型/goal timeline/建议）；
 - 状态在 `/tmp/.scout-state.json`；已侦察过的同一场不会重复下载；
 - 手动试跑：`python3 tools/auto_scout_next.py --check` 只打印决策不下载。
+
+## 7. 赛后代码版本归因（round 55）
+
+公开 API 不含本场 agent 版本标识，复盘前先跑归因协议（见 `code-binding-note.md` §3）：
+`replay_playcheck --git-ref ef64d23`（v4.5b 基线）与 `--git-ref 6f6a421`（v4.6）各跑一次，
+把预测 kick trace 与实际回放 commandIntents 比对；最高命中率即本场版本。
+结果标记在 `round-<uuid8>.md` 标题：`code=v4.5b|v4.6|ambiguous`。
+`ambiguous` 时不得把该场计入 v4.6 的 A/B treatment。
