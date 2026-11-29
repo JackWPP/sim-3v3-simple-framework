@@ -123,3 +123,23 @@ python3 tools/online_submit.py build/candidates/v4.5b-6fb30100.agent \
 4. autoship 已改为上传该包；回滚包仍是 `build/candidates/v4.5b-6fb30100.agent`。
 
 教训：**决策分支必须被单测覆盖才能上线**——回放只能验证「当时是否触发」，无法验证「给定条件下是否会触发」，死代码可以静默通过所有 replay 门禁。
+
+## §9 更正（2026-11-30）：开放期首脚延迟 ≈ 0，v4.6b emergency 无收益
+
+用 `tools/restart_pred.py` 在真实回放位置（`replay_playcheck --trace-out` 的逐帧 `tm`）上推演：
+
+| 场次 | 重启段 | 有踢 | 开放期实际延迟 median | p90 | max | >1s |
+|---|---|---|---|---|---|---|
+| 79ed9bb6 (away) | 18 | 15 | **0.00s** | 5.15s | 5.41s | 4 |
+| 1cdb70c3 (home) | 25 | 25 | **0.00s** | 2.86s | 5.74s | 3 |
+
+结论：此前「定位球 median 3.11s 才踢」是把 `stopped=True` 的摆球期也算进去了，
+而摆球期裁判要求全停（我们无从提速）。开放期（`stopped=False`）的决策是「立刻踢」。
+
+→ 因此：
+1. v4.6b 的 `emergency_kick` 分支（开放 >1.5s 且 2.2m 内直接踢）**没有实际收益，不上线**；
+   上线包回退为 v4.6（`build/v46-final.agent`，sha256 `a40ae045…`）。
+2. 保留 v4.6 的两处真实改动：定位球首脚落点避人（`SET_PLAY_PASS_OPP_CLEAR_M 1.6→2.4`、
+   `SET_PLAY_PASS_MIN_DIST_M=2.5`）与门将 `guard:line_recover`。
+3. 保留 `tools/decision_tests.py`（8/8）作为提交前门禁；回放无法验证运动类改动，
+   该结论只能靠线上 A/B 证明。
