@@ -66,6 +66,7 @@ def index_by_uuid(audits: dict) -> dict:
 
 def touch_stats(match: dict) -> dict:
     touches = match.get("touches") or []
+    side = match.get("our_side")
     n = len(touches)
     if not n:
         return {"n": 0}
@@ -74,8 +75,26 @@ def touch_stats(match: dict) -> dict:
     out = sum(1 for t in touches if str(t.get("outcome", "")).startswith("out"))
     lost = sum(1 for t in touches if t.get("outcome") == "lost")
     retained = sum(1 for t in touches if t.get("outcome") == "retained")
+    opp3 = 0
+    mid3 = 0
+    for t in touches:
+        x = t.get("x")
+        if x is None:
+            continue
+        if side == "home":
+            if x > 7 / 3:
+                opp3 += 1
+            elif x >= -7 / 3:
+                mid3 += 1
+        else:
+            if x < -7 / 3:
+                opp3 += 1
+            elif x <= 7 / 3:
+                mid3 += 1
     return {
         "n": n,
+        "opp_third_pct": 100.0 * opp3 / n,
+        "mid_third_pct": 100.0 * mid3 / n,
         "shot_share_pct": 100.0 * len(shots) / n,
         "median_shot_dist_m": statistics.median(d_shots) if d_shots else None,
         "out_share_pct": 100.0 * out / n,
@@ -205,6 +224,11 @@ def main() -> None:
     ht = t["kick_hit_pct"]
     h_ok = hb is None or ht is None or ht >= hb
     add("kick 命中率 %", hb, ht, h_ok, "≥ baseline（v4.9 目标 +5pp）")
+
+    ob = bmed("touch", "opp_third_pct")
+    ot = t["touch"].get("opp_third_pct")
+    o_ok = ob is None or ot is None or ot >= ob - 1.0
+    add("对方三区触球占比 %", ob, ot, o_ok, "领土指标；top 基准 34–62%，我们 21%")
 
     rb = baseline["retention_pct"]
     rt = t["retention_pct"]
