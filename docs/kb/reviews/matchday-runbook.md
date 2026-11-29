@@ -70,7 +70,7 @@ nohup setsid python3 -u tools/official_round_watch.py --minutes 300 --interval 6
 
 ## 3.5 守护（已启动）
 `tools/watchdog_round_watch.sh` 每分钟检查 watcher 是否存活，缺失则自动按 §1 参数重启；
-默认守护到 `2026-11-30T13:00+08:00`（可用 `WATCHDOG_DEADLINE` 覆盖），日志 `/tmp/watchdog.log`。
+当前守护到 **SWISS 结束 `2026-12-01T23:59+08:00`**（`WATCHDOG_DEADLINE` 可覆盖；watcher 每 400 分钟退出后由守护自动重启，seen 状态不重复处理），日志 `/tmp/watchdog.log`。
 启动：`nohup setsid tools/watchdog_round_watch.sh >/tmp/watchdog.log 2>&1 &`
 
 ## 4. 故障处置
