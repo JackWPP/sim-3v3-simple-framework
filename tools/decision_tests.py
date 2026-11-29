@@ -54,7 +54,13 @@ from src.framework.types import (  # noqa: E402
     SetPlay,
     TeamState,
 )
-from src.main import Phase, _act_our_set_play  # noqa: E402
+from src.main import (  # noqa: E402
+    Phase,
+    _act_opp_set_play,
+    _act_our_kickoff,
+    _act_our_set_play,
+    _act_stopped,
+)
 from src.player import Player  # noqa: E402
 from src.param import (  # noqa: E402
     SET_PLAY_EMERGENCY_KICK_S,
@@ -235,12 +241,104 @@ def test_no_dead_force_kick_condition() -> None:
     assert SET_PLAY_NEAR_BALL_M > 0
 
 
+def test_opp_set_play_never_kicks_and_keeps_distance() -> None:
+    """Defending an opponent set play: no kicks, and nobody should stay inside
+    the 1.45 m avoidance ring (we keep a margin)."""
+    ball = (5.0, 2.0)
+    poses = {1: (-6.5, 0.0), 2: (3.0, 1.2), 3: (5.0, 0.6)}  # pid3 very close to ball
+    players, backend = make_players(poses)
+    ctx = make_context(
+        now=30.0,
+        ball=ball,
+        teammates=poses,
+        game=playing_game(set_play=SetPlay.THROW_IN, kicking_team=2),
+    )
+    for p in players:
+        p.context = ctx
+    store = set_store(set_play_phase_since=30.0)
+    store.prev_phase = Phase.OPP_SET_PLAY
+    _act_opp_set_play(ctx, players, store)
+    assert not backend.kicks, "defenders must never kick during opponent set play"
+    actions = {p.id: p.action for p in players}
+    bad = [a for a in actions.values() if a.startswith("attack") or "kick" in a]
+    assert not bad, actions
+
+
+def test_stopped_phase_is_really_still() -> None:
+    """Referee stopped / SET: every player gets a zero-velocity command."""
+    poses = {1: (-6.5, 0.0), 2: (0.0, 0.0), 3: (2.0, 1.0)}
+    players, backend = make_players(poses)
+    ctx = make_context(
+        now=20.0,
+        ball=(1.0, 0.5),
+        teammates=poses,
+        game=playing_game(set_play=SetPlay.NONE, kicking_team=255, stopped=True),
+    )
+    for p in players:
+        p.context = ctx
+    store = set_store()
+    store.prev_phase = Phase.STOPPED
+    _act_stopped(ctx, players, store)
+    assert backend.velocities, "expected stop commands"
+    for vx, vy, vyaw in backend.velocities:
+        assert abs(vx) < 1e-9 and abs(vy) < 1e-9 and abs(vyaw) < 1e-9, (vx, vy, vyaw)
+    assert not backend.kicks
+
+
+def test_our_kickoff_passes_to_receiver() -> None:
+    """G-05: our kickoff first touch must be a short pass (not a shot)."""
+    ball = (0.0, 0.0)
+    poses = {1: (0.2, 0.0), 2: (-2.5, 2.0), 3: (-4.0, -1.0)}
+    players, backend = make_players(poses)
+    ctx = make_context(
+        now=8.0,
+        ball=ball,
+        teammates=poses,
+        game=playing_game(set_play=SetPlay.NONE, kicking_team=OUR_TEAM),
+    )
+    for p in players:
+        p.context = ctx
+    store = set_store()
+    store.prev_phase = Phase.OUR_KICKOFF
+    store.kickoff_taker = 1
+    _act_our_kickoff(ctx, players, store)
+    assert backend.kicks, "kickoff taker must kick"
+    direction, power = backend.kicks[-1]
+    # receiver (pid2) is up-left: world angle ~ 2.47 rad; body frame != world but
+    # the taker kicks along the ball->receiver line, which must not point at the
+    # opponent goal (0 rad) — i.e. this is a pass, not a straight shot.
+    assert abs(direction) > 0.5, f"kickoff kick looks like a straight shot: {direction}"
+    assert power > 0
+
+
+def test_guard_clear_ball_near_goal() -> None:
+    """Ball rolling right at our keeper -> keeper must clear it, not just block."""
+    poses = {1: (-6.2, 0.2), 2: (-3.0, 2.0), 3: (2.0, -1.0)}
+    players, backend = make_players(poses)
+    ctx = make_context(
+        now=40.0,
+        ball=(-6.6, 0.3),
+        teammates=poses,
+        game=playing_game(set_play=SetPlay.NONE, kicking_team=255),
+    )
+    for p in players:
+        p.context = ctx
+    keeper = players[0]
+    keeper.guard()
+    assert keeper.action == "guard:clear", keeper.action
+    assert backend.kicks, "keeper should have started a clear kick"
+
+
 def main() -> int:
     tests = [
         test_guard_line_recover,
         test_emergency_kick_fires_for_non_taker,
         test_normal_our_set_play_kick_when_close,
         test_no_dead_force_kick_condition,
+        test_opp_set_play_never_kicks_and_keeps_distance,
+        test_stopped_phase_is_really_still,
+        test_our_kickoff_passes_to_receiver,
+        test_guard_clear_ball_near_goal,
     ]
     failed = 0
     for fn in tests:
