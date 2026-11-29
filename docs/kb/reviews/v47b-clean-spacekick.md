@@ -1,0 +1,54 @@
+# v4.7b (clean single-mechanism candidate) — space-kick first touch
+
+## Why a rebuild
+
+`build/candidates/v47-spacekick.agent` (863658 B, sha `69080d4a…`) inspects to contain
+`space_kick` **and** `setplay:emergency_kick` — i.e. it was built on the v4.6b (emergency)
+tree, so shipping it would introduce two mechanisms at once. Per the single-mechanism
+rule it is retired as a ship candidate.
+
+## What v4.7b is
+
+Base = shipped v4.6 (`build/v46-final.agent`, sha `a40ae045…`, v4.6 behaviour: no
+`force_kick`, no `emergency_kick`, no counterpress) + exactly one mechanism:
+己方三区定位球「找空间」第一脚.
+
+- `src/main.py::_space_kick_target(context, ball)`: candidates r ∈ {2.5, 4.0, 5.5} m,
+  θ ∈ ±100° (20° step, relative to ball→opponent-goal), clamp in-field with 1.0 m
+  margins; score = min opponent distance **along the whole kick lane** (samples
+  40/70/100%) capped at 6 m + 0.12·x (forward bias).
+- `_set_play_kick_plan` fallback: `elif ball.x < -3.5 and _space_kick_target(...)` —
+  replaces the blind "forward 2 m" push only in our own third; all other branches
+  (corner/free-kick/penalty/mate pass/lateral push/touchline push) unchanged.
+- `src/param.py`: `SET_PLAY_SPACE_MARGIN_M=1.0`, `SET_PLAY_SPACE_MIN_OPP_CLEAR_M=2.4`,
+  `SET_PLAY_SPACE_RADII_M=(2.5,4.0,5.5)`, `SET_PLAY_SPACE_ANGLE_DEG=100`,
+  `SET_PLAY_SPACE_ANGLE_STEP_DEG=20`, `SET_PLAY_SPACE_POWER_BASE=3.2`,
+  `SET_PLAY_SPACE_POWER_PER_M=0.45`, `SET_PLAY_SPACE_POWER_MAX=6.0`.
+
+## Evidence for the mechanism
+
+4 official SWISS replays, 53 of our restarts: landings within <1.5 m of an opponent
+retained the second ball only 20% (3/15); landings ≥3.0 m away retained 75% (9/12);
+forward-only pushes 36.7% (11/30) vs lateral/backward 78.3% (18/23). Lane-clearance
+scoring fixes the naive "empty endpoint but 1.1 m past a defender" line: in the same
+scenario the chosen lane clearance goes 1.10 m → 1.93 m (endpoint 4.4 m wide).
+
+## Gates (all green on this tree)
+
+- `py_compile` OK; `tools/check_names.py` CHECK_OK; `tools/static_check.py` STATIC_CHECK_OK.
+- `tools/decision_tests.py`: **9/9 PASS** including
+  `test_space_kick_prefers_clear_lane` (lane ≥2.4 m, not toward our goal line) and
+  `test_space_kick_never_backwards_into_box`.
+- `tools/replay_playcheck.py`: 890adfc4(away) / 79ed9bb6(away) / 9f2616b3(away) /
+  1cdb70c3(home) → **4/4 PASS, 0 exceptions**.
+- Package: `build/candidates/v47b-spacekick.agent`, **863032 B**, sha256
+  `dd1937eec688365f9a43506880320e65a2e4ddd303b15771c10cff230e6d411e`;
+  unzip markers: `space_kick`/`_space_kick_target` present, no `emergency_kick`,
+  no `force_kick`, no `press:*`.
+
+## Ship condition (pre-registered)
+
+Ship v4.7b only if the post-round concede classification has **A ≥ 1** (own-restart
+concessions). After shipping, judge over ≥2 official matches: keep if own-restart
+concessions = 0 and restart-retention ≥55%; roll back to v4.6 on any single match with
+≥4 conceded or ≥2 strategy penalties.

@@ -56,12 +56,11 @@ from src.framework.types import (  # noqa: E402
 )
 from src.main import (  # noqa: E402
     Phase,
-    _act_normal,
     _act_opp_set_play,
     _act_our_kickoff,
     _act_our_set_play,
     _act_stopped,
-    _update_touch_events,
+    _space_kick_target,
 )
 from src.player import Player  # noqa: E402
 from src.param import (  # noqa: E402
@@ -113,11 +112,15 @@ def make_context(
     now: float = 10.0,
     ball: tuple[float, float] | None = (0.0, 0.0),
     teammates: dict[int, tuple[float, float]] | None = None,
+    opponents: dict[int, tuple[float, float]] | None = None,
     game: GameControlState | None = None,
 ) -> Context:
     tm = {}
     for pid, (x, y) in (teammates or {}).items():
         tm[pid] = RobotState(player_id=pid, pose=Pose2D(x=x, y=y))
+    ops = {}
+    for pid, (x, y) in (opponents or {}).items():
+        ops[pid] = RobotState(player_id=pid, pose=Pose2D(x=x, y=y))
     return Context(
         now=now,
         dt=1.0 / 30.0,
@@ -126,7 +129,7 @@ def make_context(
         game=game,
         ball=BallState(x=ball[0], y=ball[1]) if ball else None,
         teammates=tm,
-        opponents={},
+        opponents=ops,
     )
 
 
@@ -315,6 +318,38 @@ def test_guard_clear_ball_near_goal() -> None:
 
 
 
+def test_space_kick_prefers_clear_lane() -> None:
+    """v4.7: 前向被封住时,选中落点的通道净空必须 >= 2.4m,且不能朝己方门线。"""
+    ball = (-5.2, -0.3)
+    wall = {4: (-2.8, 0.6)}
+    ctx = make_context(now=20.0, ball=ball, teammates={}, opponents=wall,
+                        game=playing_game(set_play=SetPlay.THROW_IN, kicking_team=1))
+    got = _space_kick_target(ctx, ctx.ball)
+    assert got is not None, "space kick should find a lane with side options"
+    (tx, ty), power = got
+    assert tx > -7.0 + 1.0, "must not be near our own goal line"
+    clear = min(
+        math.hypot(ball[0] + (tx - ball[0]) * f - ox, ball[1] + (ty - ball[1]) * f - oy)
+        for f in (0.4, 0.7, 1.0)
+        for ox, oy in wall.values()
+    )
+    assert clear >= 2.4, (tx, ty, clear)
+    assert 3.2 <= power <= 6.0, power
+
+
+def test_space_kick_never_backwards_into_box() -> None:
+    """落点必须离门线 >= 1.0m、离边线 >= 1.0m(不能把第一脚塞进自家危险区)。"""
+    ctx = make_context(now=20.0, ball=(-5.6, 3.2), teammates={},
+                        opponents={4: (-4.0, 2.0), 5: (-5.0, 1.0)},
+                        game=playing_game(set_play=SetPlay.GOAL_KICK, kicking_team=1))
+    got = _space_kick_target(ctx, ctx.ball)
+    if got is None:
+        return
+    (tx, ty), _power = got
+    assert -7.0 + 1.0 <= tx <= 7.0 - 1.0
+    assert abs(ty) <= 4.5 - 1.0 + 1e-6
+
+
 def _run_touch_frames(store, frames, poses):
     """Feed (t, ball_xy) frames through _update_touch_events."""
     players, _ = make_players(poses)
@@ -326,61 +361,11 @@ def _run_touch_frames(store, frames, poses):
     return players
 
 
-def test_touch_detection_marks_loss() -> None:
-    """own touch -> opponent touch must set store.loss_t (press trigger)."""
-    store = set_store()
-    poses = {1: (0.0, 0.45), 2: (1.5, -1.5), 3: (-6.5, 0.0)}
-    _run_touch_frames(
-        store,
-        [
-            (10.00, (0.0, 0.00)),
-            (10.05, (0.0, 0.02)),   # slow, prev_speed ~0.4
-            (10.10, (0.0, 0.12)),   # jump -> our touch (robot1 0.33m away)
-            (10.15, (2.00, 0.12)),  # jump -> opponent touch -> loss
-        ],
-        poses,
-    )
-    assert store.last_touch_side == "away", store.last_touch_side
-    assert store.loss_t == 10.15, store.loss_t
 
-
-def test_press_window_assigns_roles() -> None:
-    """Within press window, nearest field player presses and keeper keeps goal."""
-    poses = {1: (-6.6, 0.0), 2: (-2.0, 0.3), 3: (0.5, 1.0)}
-    players, _ = make_players(poses)
-    ctx = make_context(now=20.0, ball=(-1.0, 0.5), teammates=poses, game=playing_game())
-    for p in players:
-        p.context = ctx
-    store = set_store()
-    store.loss_t = 19.5
-    _act_normal(ctx, players, store)
-    assert players[0].action == "press:keeper", players[0].action
-    assert players[1].action == "press:first", players[1].action
-    assert players[2].action in ("press:block", "press:lane"), players[2].action
-    assert store.loss_t == 19.5, "press must not clear the loss timestamp"
-
-
-def test_press_skipped_when_not_playing() -> None:
-    """Stopped / set-play situations must never trigger counterpress kicks."""
-    poses = {1: (-6.6, 0.0), 2: (-2.0, 0.3), 3: (0.5, 1.0)}
-    players, _ = make_players(poses)
-    ctx = make_context(
-        now=20.0, ball=(-1.0, 0.5), teammates=poses,
-        game=playing_game(stopped=True),
-    )
-    for p in players:
-        p.context = ctx
-    store = set_store()
-    store.loss_t = 19.5
-    _act_normal(ctx, players, store)
-    assert not any(p.action.startswith("press:") for p in players), [p.action for p in players]
 
 
 def main() -> int:
     tests = [
-        test_touch_detection_marks_loss,
-        test_press_window_assigns_roles,
-        test_press_skipped_when_not_playing,
         test_guard_line_recover,
         test_normal_our_set_play_kick_when_close,
         test_no_dead_force_kick_condition,
@@ -388,6 +373,8 @@ def main() -> int:
         test_stopped_phase_is_really_still,
         test_our_kickoff_passes_to_receiver,
         test_guard_clear_ball_near_goal,
+        test_space_kick_prefers_clear_lane,
+        test_space_kick_never_backwards_into_box,
     ]
     failed = 0
     for fn in tests:
