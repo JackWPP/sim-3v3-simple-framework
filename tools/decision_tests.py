@@ -65,6 +65,7 @@ from src.main import (  # noqa: E402
 )
 from src.player import Player  # noqa: E402
 from src.param import (  # noqa: E402
+    PRESS_FIRST_POWER,
     SET_PLAY_NEAR_BALL_M,
 )
 
@@ -360,6 +361,22 @@ def test_press_window_assigns_roles() -> None:
     assert store.loss_t == 19.5, "press must not clear the loss timestamp"
 
 
+def test_press_clear_targets_our_flank_not_own_goal() -> None:
+    """press:clear 必须朝「我方半场边线」解围,不能朝自家球门中线送球。"""
+    poses = {1: (-6.6, 0.0), 2: (-2.7, 0.9), 3: (-0.5, -2.0)}
+    players, backend = make_players(poses)
+    ctx = make_context(now=20.0, ball=(-3.0, 0.8), teammates=poses, game=playing_game())
+    for p in players:
+        p.context = ctx
+    store = set_store()
+    store.loss_t = 19.8
+    _act_normal(ctx, players, store)
+    assert players[1].action == "press:clear", players[1].action
+    direction, power = backend.kicks[-1]
+    assert math.cos(direction) < -0.1, ("clear must go backwards (towards our half)", direction)
+    assert math.sin(direction) > 0.3, ("clear must go to the same-side flank", direction)
+    assert abs(power - PRESS_FIRST_POWER) < 1e-6, power
+
 def test_press_skipped_when_not_playing() -> None:
     """Stopped / set-play situations must never trigger counterpress kicks."""
     poses = {1: (-6.6, 0.0), 2: (-2.0, 0.3), 3: (0.5, 1.0)}
@@ -381,6 +398,7 @@ def main() -> int:
         test_touch_detection_marks_loss,
         test_press_window_assigns_roles,
         test_press_skipped_when_not_playing,
+        test_press_clear_targets_our_flank_not_own_goal,
         test_guard_line_recover,
         test_normal_our_set_play_kick_when_close,
         test_no_dead_force_kick_condition,
