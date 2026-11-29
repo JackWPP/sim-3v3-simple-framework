@@ -176,6 +176,22 @@ def _run_review(uuid: str, out_dir: str, since: str = "") -> str:
     except Exception as exc:  # noqa: BLE001
         parts.append("decision_audit failed: %s" % exc)
     try:
+        r = subprocess.run([sys.executable, "tools/concede_classifier.py", "--dir", out_dir,
+                            "--match", short, "--json", f"/tmp/concede-{short}.json"],
+                           check=False, capture_output=True, text=True, timeout=180)
+        parts.append("## concede classifier\n\n```\n" + (r.stdout or "")[-4000:] + "\n```")
+        if r.returncode != 0:
+            parts.append("(concede_classifier rc=%d)" % r.returncode)
+    except Exception as exc:  # noqa: BLE001
+        parts.append("concede_classifier failed: %s" % exc)
+    try:
+        r = subprocess.run([sys.executable, "tools/decide_next_version.py", "--dir", out_dir,
+                            "--match", short, "--json", f"/tmp/decide-{short}.json"],
+                           check=False, capture_output=True, text=True, timeout=180)
+        parts.append("## next-version recommendation\n\n```\n" + (r.stdout or "")[-3000:] + "\n```")
+    except Exception as exc:  # noqa: BLE001
+        parts.append("decide_next_version failed: %s" % exc)
+    try:
         pathlib.Path("docs/kb/reviews").mkdir(parents=True, exist_ok=True)
         pathlib.Path(md_path).write_text("\n".join(parts) + "\n")
         print(f"  [review] -> {md_path}")

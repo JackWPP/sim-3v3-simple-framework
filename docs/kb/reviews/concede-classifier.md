@@ -29,3 +29,16 @@ Classifier output equals the manual frame-level labels for every goal (the earli
 - Every future `official_round_watch.py` archive can be run with `--match <uuid>` to label that match's concessions in seconds;
 - Decision rule (pre-registered): after the 11:00 match, if `A>=1` -> ship **v4.7** (space-kick); if `A==0 and B>=1` -> ship **v4.11** (counterpress); if all C -> keep v4.6 and study open play.
 - `--json` output is stable for dashboards/trends (per match: side, goals[] with cat/setup/dt/touches).
+
+## Wired into the auto pipeline (round 40)
+
+`tools/official_round_watch.py::_run_review()` now, for every new official match, appends to
+`docs/kb/reviews/round-<uuid8>.md`:
+
+1. `eval_candidate` (single-match KEEP/ITERATE/ROLLBACK vs baseline era);
+2. `decision_audit` (decision-level failure rates);
+3. `concede classifier` (A/B/C per conceded goal, JSON to `/tmp/concede-<uuid8>.json`);
+4. `decide_next_version` (pre-registered recommendation: v4.7 if A>=1, v4.11 if A==0 and B>=1, else keep v4.6, with the exact `ship_now.py` command).
+
+Verified by re-running `_run_review()` on the archived 9f2616b3 (A=1,B=1 -> recommends v4.7 with ship command).
+So after the 11:00 match the watcher alone produces the full post-match packet, including which candidate to ship.
