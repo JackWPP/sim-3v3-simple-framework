@@ -152,7 +152,7 @@ def apply_rollback(rollback_agent: str, rollback_name: str) -> bool:
 
 
 
-def _run_review(uuid: str, out_dir: str, since: str = "") -> str:
+def _run_review(uuid: str, out_dir: str, since: str = "", ab_out: str = "") -> str:
     """Run eval_candidate + decision_audit for a new match; return a markdown path."""
     import datetime as _dt
     short = uuid[:8]
@@ -185,8 +185,11 @@ def _run_review(uuid: str, out_dir: str, since: str = "") -> str:
     except Exception as exc:  # noqa: BLE001
         parts.append("concede_classifier failed: %s" % exc)
     try:
-        r = subprocess.run([sys.executable, "tools/decide_next_version.py", "--dir", out_dir,
-                            "--match", short, "--json", f"/tmp/decide-{short}.json"],
+        cmd = [sys.executable, "tools/decide_next_version.py", "--dir", out_dir,
+               "--match", short, "--json", f"/tmp/decide-{short}.json"]
+        if ab_out:
+            cmd += ["--ab-md", ab_out]
+        r = subprocess.run(cmd,
                            check=False, capture_output=True, text=True, timeout=180)
         parts.append("## next-version recommendation\n\n```\n" + (r.stdout or "")[-3000:] + "\n```")
     except Exception as exc:  # noqa: BLE001
@@ -243,7 +246,7 @@ def once(out_dir: str, log: str, ab_baseline: str = "", ab_since: str = "", ab_o
         print(line)
         if archive(uuid, out_dir) and ab_baseline:
             _run_ab(out_dir, ab_baseline, ab_since, ab_out)
-            _run_review(uuid, out_dir, ab_since)
+            _run_review(uuid, out_dir, ab_since, ab_out)
             if rollback_agent:
                 verdict = _latest_verdict(ab_out)
                 print("  [ab] verdict=" + (verdict or "?"))

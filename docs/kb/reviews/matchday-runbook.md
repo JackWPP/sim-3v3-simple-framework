@@ -111,3 +111,9 @@ watcher 每轮会调用 `tools/auto_scout_next.py`（每小时节流一次）：
 ```bash
 python3 tools/ship_now.py build/candidates/<pkg>.agent --display-name com.example.lqinternalmatch-<ver>
 ```
+
+## §8 决策优先级与演练记录
+- 优先级：**AB=ROLLBACK**（自动回滚 v4.5b）> **AB=ITERATE**（只改一处：A 类→v4.7b，B 类→v4.11）> **AB=KEEP**（保持当前默认，不上传）> 无 treatment（WAIT）。
+- `decide_next_version.py --ab-md <report>` 会打印 `AB VERDICT` 并在 ROLLBACK 时覆盖分类器建议；KEEP 时输出「无需上传」。
+- 完整演练记录与链路验证见 `docs/kb/reviews/matchday-rehearsal.md`（fake treatment，不写平台）。
+- 任一「待官方赛恢复」期间建议每小时跑一次 `matchday_check --quick` + `tail /tmp/round_watch*.out`，确认 watcher/守护/token 三条生命线。

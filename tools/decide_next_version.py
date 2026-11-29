@@ -34,6 +34,7 @@ def main() -> int:
                     help="only archives modified after this epoch (use the ship time to look at treatment era)")
     ap.add_argument("--match", default="", help="only this uuid prefix (e.g. the just-finished round)")
     ap.add_argument("--json", default="")
+    ap.add_argument("--ab-md", default="", help="official-ab report markdown; its verdict overrides on ROLLBACK")
     args = ap.parse_args()
 
     files = []
@@ -76,13 +77,31 @@ def main() -> int:
     else:
         rec, reason = "KEEP", "all concessions open play (C=%d); keep v4.6 and study" % agg["C"]
 
+    ab_verdict = ""
+    if args.ab_md:
+        try:
+            import re as _re
+            m = _re.search(r"## 判定: \*\*(\w+)\*\*", open(args.ab_md, encoding="utf-8").read())
+            ab_verdict = m.group(1) if m else ""
+        except Exception:  # noqa: BLE001
+            ab_verdict = ""
+    if ab_verdict == "ROLLBACK":
+        rec, reason = "ROLLBACK", "official A/B verdict=ROLLBACK overrides classifier suggestion"
+
     print("=== concede classifier (treatment window) ===")
     for r in rows:
         print("  %s side=%-4s goals=%d" % (r["match"], r["side"], r["goals"]))
     print("TOTAL conceded=%d  A=%d  B=%d  C=%d" % (n, agg["A"], agg["B"], agg["C"]))
     print("RECOMMEND: %s  (%s)" % (rec, reason))
-    print("SHIP CMD : python3 tools/ship_now.py %s --display-name com.example.lqinternalmatch-%s"
-          % (CANDIDATES.get(rec, "<keep-current>"), rec))
+    if ab_verdict:
+        print("AB VERDICT: %s（来自 %s）" % (ab_verdict, args.ab_md))
+    if rec == "ROLLBACK":
+        print("SHIP CMD : python3 tools/ship_now.py build/candidates/v4.5b-6fb30100.agent --display-name com.example.lqinternalmatch-v4.5b-rollback")
+    elif rec == "KEEP":
+        print("SHIP CMD : <none> — keep current default (v4.6 ver50); no upload needed")
+    else:
+        print("SHIP CMD : python3 tools/ship_now.py %s --display-name com.example.lqinternalmatch-%s"
+              % (CANDIDATES.get(rec, "<unknown>"), rec))
     if args.json:
         json.dump({"conceded": n, "A": agg["A"], "B": agg["B"], "C": agg["C"],
                    "recommend": rec, "reason": reason, "rows": rows},
