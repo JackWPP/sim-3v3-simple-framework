@@ -70,7 +70,14 @@ def collect_kick_sessions(manifest, seg_dir):
             if rbpos:
                 robots[rb.get("name")] = (float(rbpos[0]), float(rbpos[1]), rb.get("teamNumber"))
         if bp:
-            frames_meta.append((float(t), (float(bp[0]), float(bp[1])), robots))
+            t_f = float(t)
+            speed = None
+            if frames_meta:
+                pt, pbp = frames_meta[-1][0], frames_meta[-1][1]
+                dt = t_f - pt
+                if dt > 1e-6:
+                    speed = math.hypot(float(bp[0]) - pbp[0], float(bp[1]) - pbp[1]) / dt
+            frames_meta.append((t_f, (float(bp[0]), float(bp[1])), robots, speed))
         for rb in (fr.get("commandIntents") or {}).get("robots") or []:
             kick = rb.get("kick") or {}
             if not kick.get("active"):
@@ -93,8 +100,10 @@ def collect_kick_sessions(manifest, seg_dir):
     for (team, robot, sid), s in sessions.items():
         fr = nearest_frame(s["t0"])
         d_start = None
+        ball_speed_start = None
         if fr is not None:
-            _, ball_xy, robots = fr
+            _, ball_xy, robots, bspd = fr
+            ball_speed_start = bspd
             rb = robots.get(robot)
             if rb is not None:
                 d_start = math.hypot(ball_xy[0] - rb[0], ball_xy[1] - rb[1])
@@ -107,6 +116,7 @@ def collect_kick_sessions(manifest, seg_dir):
             "dur": round(s["t1"] - s["t0"], 2),
             "power": round(statistics.median(s["powers"]) if s["powers"] else 0.0, 2),
             "d_start": round(d_start, 2) if d_start is not None else None,
+            "ball_speed_start": round(ball_speed_start, 2) if ball_speed_start is not None else None,
         })
     out.sort(key=lambda r: r["t0"])
     return out
@@ -131,6 +141,7 @@ def audit_match(detail, manifest, seg_dir):
     n_sess = n_match = 0
     unmatched_durs, matched_durs = [], []
     unmatched_d, matched_d = [], []
+    unmatched_spd, matched_spd = [], []
     for s in sessions:
         if s["team"] != our_team_no:
             continue
@@ -141,10 +152,14 @@ def audit_match(detail, manifest, seg_dir):
             matched_durs.append(s["dur"])
             if s.get("d_start") is not None:
                 matched_d.append(s["d_start"])
+            if s.get("ball_speed_start") is not None:
+                matched_spd.append(s["ball_speed_start"])
         else:
             unmatched_durs.append(s["dur"])
             if s.get("d_start") is not None:
                 unmatched_d.append(s["d_start"])
+            if s.get("ball_speed_start") is not None:
+                unmatched_spd.append(s["ball_speed_start"])
     return {
         "match_id": data.get("matchId") or data.get("id"),
         "our_side": our_side,
@@ -158,6 +173,12 @@ def audit_match(detail, manifest, seg_dir):
         "matched_med_dur": round(statistics.median(matched_durs), 2) if matched_durs else None,
         "unmatched_med_d_start": round(statistics.median(unmatched_d), 2) if unmatched_d else None,
         "matched_med_d_start": round(statistics.median(matched_d), 2) if matched_d else None,
+        "unmatched_med_ball_speed": (
+            round(statistics.median(unmatched_spd), 2) if unmatched_spd else None
+        ),
+        "matched_med_ball_speed": (
+            round(statistics.median(matched_spd), 2) if matched_spd else None
+        ),
         "far_start_share": (
             round(sum(1 for d in unmatched_d if d > 1.4) / len(unmatched_d), 3)
             if unmatched_d else None
@@ -190,8 +211,8 @@ def main():
              "数据源：官方回放的 `commandIntents`（我们实际下发的踢球指令，按 session 聚合）"
              "与 `ball_touch` 事件（实际触球）。一次 kick session 若在 [t0-0.3s, t1+1.2s] "
              "内出现我方 ball_touch 记为命中。", "",
-             "| 场次 | 我方 | 比分 | kick sessions | 命中 | 命中率 | 我方触球事件 | 未命中时长中位 | 命中时长中位 | 未命中起始距球中位 | 命中起始距球中位 | 未命中起始>1.4m 占比 |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "| 场次 | 我方 | 比分 | kick sessions | 命中 | 命中率 | 我方触球事件 | 未命中时长 | 命中时长 | 未命中起始距球 | 命中起始距球 | 未命中起始球速 | 命中起始球速 |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     tot_s = tot_m = 0
     for m in matches:
         rate = 100.0 * m["matched"] / m["kick_sessions"] if m["kick_sessions"] else 0.0
@@ -200,7 +221,8 @@ def main():
         lines.append(f"| {m['match_id'][:8]} | {m['our_side']} | {m['score']} | "
                      f"{m['kick_sessions']} | {m['matched']} | {rate:.0f}% | "
                      f"{m['our_touch_events']} | {m['unmatched_med_dur']} | {m['matched_med_dur']} | "
-                     f"{m['unmatched_med_d_start']} | {m['matched_med_d_start']} | {m['far_start_share']} |")
+                     f"{m['unmatched_med_d_start']} | {m['matched_med_d_start']} | "
+                     f"{m['unmatched_med_ball_speed']} | {m['matched_med_ball_speed']} |")
     if tot_s:
         lines.append("")
         lines.append(f"**合计：{tot_m}/{tot_s} = {100.0*tot_m/tot_s:.0f}% 的踢球指令最终触到球。**")
