@@ -105,8 +105,8 @@ def main() -> int:
     lines.append("# 官方赛 A/B 报告（自动生成）\n")
     lines.append(f"- baseline: {len(base)} 场（v4.5b），treatment: {len(treat)} 场（since={a.since or 'ALL'}）")
     lines.append(f"- baseline 门将越线帧中位 {base_behind} / 场，我方罚单中位 {base_pen}，进球中位 {base_gf}\n")
-    lines.append("| uuid | 我方 | 日期 | 比分 | 结果 | 我方罚单 | 对方罚单 | 越线帧 | 最大越线m | 门将-球中位m | 三区无人逼抢% |")
-    lines.append("|---|---|---|---|---|---|---|---|---|---|---|")
+    lines.append("| uuid | 我方 | 日期 | 比分 | 结果 | 我方罚单 | 对方罚单 | 越线帧 | 最大越线m | 门将-球中位m | 三区无人逼抢% | 触球 | retained% | lost% |")
+    lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for r in treat:
         uid = (r.get("uuid") or "")[:8]
         frames = r.get("frames") or 0
@@ -115,7 +115,8 @@ def main() -> int:
         lines.append(
             f"| {uid} | {r.get('ours')} | {dates.get(r.get('uuid'),'?')[:16]} | {r.get('gf')}:{r.get('ga')} | "
             f"{r.get('result')} | {pen_total(r)} | {int(r.get('opp_penalties') or 0)} | {behind(r)} | "
-            f"{r.get('nearest_goal_robot_max_depth_m')} | {r.get('nearest_goal_robot_median_ball_gap_m')} | {pct} |"
+            f"{r.get('nearest_goal_robot_max_depth_m')} | {r.get('nearest_goal_robot_median_ball_gap_m')} | {pct} | "
+            f"{r.get('our_touches')} | {r.get('retained_per_touch')} | {r.get('lost_per_touch')} |"
         )
 
     verdict, why = "WAIT", "treatment 窗口内还没有官方比赛"
@@ -174,6 +175,23 @@ def main() -> int:
                 lines.append(f"- Δ = {round(tp - bp, 1)} pp（正=比基线更能抢回/控制二点球）")
         except Exception as exc:  # noqa: BLE001
             lines.append(f"\n(restart-retention 部分失败: {exc})")
+
+    # touch-outcome comparison (informational; not part of the pre-registered verdict)
+    try:
+        def _touches(rows):
+            n = sum(int(r.get("our_touches") or 0) for r in rows)
+            ret = sum(int(r.get("retained_touches") or 0) for r in rows)
+            lost = sum(int(r.get("lost_touches") or 0) for r in rows)
+            return n, ret, lost
+        bn, bret, blost = _touches(base)
+        tn, tret, tlost = _touches(treat)
+        if bn and tn:
+            lines.append("\n## 触球后果（附加观察，不计入判定）\n")
+            lines.append(f"- baseline: {bn} 触球，retained {bret}（{round(100.0*bret/bn,1)}%），lost {blost}（{round(100.0*blost/bn,1)}%）")
+            lines.append(f"- treatment: {tn} 触球，retained {tret}（{round(100.0*tret/tn,1)}%），lost {tlost}（{round(100.0*tlost/tn,1)}%）")
+            lines.append(f"- retained Δ = {round(100.0*tret/tn - 100.0*bret/bn, 1)} pp；lost Δ = {round(100.0*tlost/tn - 100.0*blost/bn, 1)} pp")
+    except Exception as exc:  # noqa: BLE001
+        lines.append(f"\n(触球后果部分失败: {exc})")
 
     lines.append(f"\n## 判定: **{verdict}**\n")
     lines.append(f"- 理由: {why}\n")

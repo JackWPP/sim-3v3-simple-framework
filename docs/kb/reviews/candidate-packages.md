@@ -122,3 +122,8 @@ single mechanism = space-kick only (details: `v47b-clean-spacekick.md` on branch
 - 分支 `v416`（`d818890`，v4.17 受控踢球 + retention 落点）；包 863,098B / sha `29b0b2cb…`；平台 ver55 STAGE 非默认。
 - 落点离线评估（153 次远距离触球）：winnable **24.8% → 41.2%（+16.4pp）**，5/6 场改善；详见 `docs/kb/reviews/v418-evidence.md`。
 - 队列：v4.18 第一 → v4.11 第二 → v4.7b 第三；每轮只 ship 一个、2 场 treatment。
+
+## §11 treatment 读取模板
+- 每场新官方赛由 watcher 自动产出 A/B 报告（新增「触球 / retained% / lost%」列与「触球后果」小节）、5 段复盘、rating 快照。
+- 判定口径预注册不变；触球后果为附加观察（v4.18 主指标目标：retained ≥5%、lost ≤25%）。
+- 操作清单与 30 秒检查流程见 `docs/kb/reviews/treatment-readout-template.md`。
