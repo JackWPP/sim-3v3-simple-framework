@@ -526,3 +526,15 @@ SET_PLAY_SPACE_ANGLE_STEP_DEG = 20
 SET_PLAY_SPACE_POWER_BASE = 3.2          # 力度 = BASE + PER_M * 距离, clamp 到 MAX
 SET_PLAY_SPACE_POWER_PER_M = 0.45
 SET_PLAY_SPACE_POWER_MAX = 6.0
+
+# --- v4.13 retention kick(远距离短推:挑「踢完我们更容易再拿到」的落点) ---
+RETENTION_KICK_RADII_M = (2.2, 3.2, 4.2)   # 候选踢球距离(m)
+RETENTION_MIN_FORWARD_M = 0.8             # 落点必须比球更靠前(防回传自家门)
+RETENTION_KICK_ANGLE_DEG = 90.0            # 以对方门方向为中心的搜索半角
+RETENTION_KICK_ANGLE_STEP_DEG = 15.0       # 角度步长
+RETENTION_OPP_WEIGHT = 1.2                 # * 落点离最近对手距离
+RETENTION_LANE_WEIGHT = 0.6                # * 踢球通道最小净空
+RETENTION_SELF_WEIGHT = 0.45               # - 我方到落点距离(SELF 越大越不给远传)
+RETENTION_KICK_POWER_BASE = 3.2
+RETENTION_KICK_POWER_PER_M = 0.35
+RETENTION_KICK_POWER_MAX = 4.6

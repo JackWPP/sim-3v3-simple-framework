@@ -65,6 +65,10 @@ from src.main import (  # noqa: E402
 )
 from src.player import Player  # noqa: E402
 from src.param import (  # noqa: E402
+    RETENTION_KICK_ANGLE_DEG,
+    RETENTION_KICK_POWER_BASE,
+    RETENTION_KICK_POWER_MAX,
+    RETENTION_KICK_RADII_M,
     SET_PLAY_NEAR_BALL_M,
 )
 
@@ -391,6 +395,65 @@ def test_set_play_prefers_safe_mate_pass() -> None:
     assert 3.0 <= power <= 5.5, power
     assert math.cos(direction) > 0.0, ("mate pass should go forward", direction)
 
+def test_retain_kick_avoids_nearest_opponent() -> None:
+    """v4.13: 远距离推球要避开正前方最近的对手(不再径直踢向门)。"""
+    ball = (0.0, -2.0)
+    poses = {1: (-1.2, -2.0)}
+    players, _ = make_players(poses)
+    ctx = make_context(
+        ball=ball,
+        teammates=poses,
+        opponents={4: (1.6, -2.0), 5: (5.0, 3.4), 6: (5.0, -3.4)},
+        game=playing_game(),
+    )
+    p = players[0]
+    p.context = ctx
+    plan = p._coordinated_kick_plan()
+    assert plan is not None, "no kick plan"
+    direction, power = plan
+    assert p.action == "attack:retain", f"action={p.action}"
+    opp_dir = math.atan2(-2.0 - ball[1], 1.6 - ball[0])
+    cos_to_opp = math.cos(direction - opp_dir)
+    assert cos_to_opp < 0.82, f"kicked straight at the opponent (cos={cos_to_opp:.2f})"
+    assert RETENTION_KICK_POWER_BASE - 1e-6 <= power <= RETENTION_KICK_POWER_MAX + 1e-6
+
+
+def test_retain_kick_never_towards_own_goal() -> None:
+    """v4.13: 即使无人逼抢,retention 推球也不能朝本方球门。"""
+    ball = (0.0, -2.0)
+    poses = {1: (-1.1, -2.0)}
+    players, _ = make_players(poses)
+    ctx = make_context(ball=ball, teammates=poses, opponents={}, game=playing_game())
+    p = players[0]
+    p.context = ctx
+    plan = p._coordinated_kick_plan()
+    assert plan is not None
+    direction, _power = plan
+    assert p.action == "attack:retain", f"action={p.action}"
+    assert math.cos(direction) > 0.0, f"direction points backwards (cos={math.cos(direction):.2f})"
+    assert abs(direction) <= math.radians(RETENTION_KICK_ANGLE_DEG) + 1e-6
+
+
+def test_retain_kick_stays_inside_field() -> None:
+    """v4.13: 贴边线球的 retention 落点必须在场内。"""
+    ball = (0.0, 4.30)
+    poses = {1: (-1.0, 4.15)}
+    players, _ = make_players(poses)
+    ctx = make_context(ball=ball, teammates=poses, opponents={}, game=playing_game())
+    p = players[0]
+    p.context = ctx
+    plan = p._coordinated_kick_plan()
+    assert plan is not None
+    direction, _power = plan
+    assert p.action == "attack:retain", f"action={p.action}"
+    max_sin = max(
+        (4.5 - 0.5 - ball[1]) / r for r in RETENTION_KICK_RADII_M
+    )
+    assert math.sin(direction) <= max_sin + 1e-6, (
+        f"target leaves the field (sin={math.sin(direction):.3f} > {max_sin:.3f})"
+    )
+
+
 def _run_touch_frames(store, frames, poses):
     """Feed (t, ball_xy) frames through _update_touch_events."""
     players, _ = make_players(poses)
@@ -415,6 +478,9 @@ def main() -> int:
         test_our_kickoff_passes_to_receiver,
         test_guard_clear_ball_near_goal,
         test_space_kick_prefers_clear_lane,
+        test_retain_kick_avoids_nearest_opponent,
+        test_retain_kick_never_towards_own_goal,
+        test_retain_kick_stays_inside_field,
         test_space_kick_never_backwards_into_box,
         test_set_play_uses_spacekick_when_no_mate,
         test_set_play_prefers_safe_mate_pass,
