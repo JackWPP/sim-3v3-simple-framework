@@ -1190,14 +1190,6 @@ def _act_our_set_play(context: Context, players: list[Player], store) -> None:
             _field_point(context, rx, ry, 0.35),
             speed=SET_PLAY_TAKER_RETREAT_SPEED_MPS,
         )
-    elif (
-        dist(taker.pose.x, taker.pose.y, ball.x, ball.y) > SET_PLAY_NEAR_BALL_M
-        and context.now - getattr(store, 'set_play_phase_since', context.now) > SET_PLAY_FORCE_KICK_S
-        and dist(taker.pose.x, taker.pose.y, ball.x, ball.y) <= SET_PLAY_FORCE_REACH_M
-    ):
-        # v4.6(P0): 定位球 2.5s 内未完成第一脚且 taker 已在 2.0m 内 -> 直接踢,不再等完美走位
-        taker.action = 'setplay:force_kick'
-        taker.kick(kick_dir, power)
     elif dist(taker.pose.x, taker.pose.y, ball.x, ball.y) > SET_PLAY_NEAR_BALL_M:
         # 先绕到球的"踢球侧"(贴边线时会被夹进场内,足够接近后下一帧直接踢)。
         approach = _field_point(

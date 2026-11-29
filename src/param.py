@@ -191,8 +191,6 @@ SUPPORT_DEF_LATERAL_M = 1.5    # 防守支援的横向偏移
 # 我方定位球：主罚距球小于该距离开始踢。
 SET_PLAY_NEAR_BALL_M = 2.2
 # v4.6(P0, 官方赛取证): 我方定位球摆球后超过 2.5s 且已在 2.0m 内，就不再绕到球后
-SET_PLAY_FORCE_KICK_S = 2.5
-SET_PLAY_FORCE_REACH_M = 2.0
 SET_PLAY_PASS_MIN_DIST_M = 2.5
 # v4.6b(P0): 官方赛 890adfc4 取证——我方 robot4 距球 0.24m 却因不是 taker 白等 5s。
 # 定位球放开 >1.5s 且任一非门将球员已在 2.2m 内时,直接由该球员踢。

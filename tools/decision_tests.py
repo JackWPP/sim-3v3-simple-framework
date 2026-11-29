@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Offline decision tests for the 3v3 strategy (no ROS / no simulator).
+
+Why: the online replays contain *historical* robot positions, so they cannot
+validate motion-layer changes (e.g. "walk to the ball faster") nor
+decision-layer branches that require invented poses (the taker standing 1.5 m
+from the ball during our set play).  This harness builds synthetic Context
+snapshots and calls the real strategy functions with a fake robot backend, so
+we can unit-test the decision layer offline and catch dead-code conditions
+(e.g. the v4.6 force-kick branch required `d > 2.2 and d <= 2.0` -> unreachable).
+
+Run:
+    python3 tools/decision_tests.py
+Exit code 0 = all tests passed.
+"""
+from __future__ import annotations
+
+import math
+import sys
+import types
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+# ---- stub the platform package (only needed for import; no runtime use) ----
+_fw = types.ModuleType("booster_agent_framework")
+
+
+class _AgentBase:
+    def __init__(self, *_a, **_k):
+        pass
+
+
+class _AgentFeatures:
+    def __init__(self, *_a, **_k):
+        pass
+
+
+_fw.AgentBase = _AgentBase
+_fw.AgentFeatures = _AgentFeatures
+sys.modules.setdefault("booster_agent_framework", _fw)
+
+from src.framework.types import (  # noqa: E402
+    ADULT_FIELD_DIMENSIONS,
+    BallState,
+    Context,
+    GameControlState,
+    GameState,
+    PlayerState,
+    Pose2D,
+    RobotState,
+    SetPlay,
+    TeamState,
+)
+from src.main import Phase, _act_our_set_play  # noqa: E402
+from src.player import Player  # noqa: E402
+from src.param import (  # noqa: E402
+    SET_PLAY_EMERGENCY_KICK_S,
+    SET_PLAY_EMERGENCY_REACH_M,
+    SET_PLAY_NEAR_BALL_M,
+)
+
+OUR_TEAM = 1
+
+
+class FakeBackend:
+    """Captures commands instead of talking to a robot."""
+
+    def __init__(self, mode: str = "walk") -> None:
+        self.mode = mode
+        self.fall_down_state = "normal"
+        self.fall_down_recoverable = True
+        self.is_getting_up = False
+        self.velocities: list[tuple[float, float, float]] = []
+        self.kicks: list[tuple[float, float]] = []
+        self._kicking = False
+
+    def set_velocity(self, vx: float, vy: float, vyaw: float) -> None:
+        self.velocities.append((vx, vy, vyaw))
+
+    def kick(self, direction: float, power: float, ball_x: float, ball_y: float) -> None:
+        self.kicks.append((direction, power))
+
+    def release_kick(self) -> None:
+        self._kicking = False
+
+    def request_mode(self, mode: str) -> None:
+        self.mode = mode
+
+    def get_up(self) -> None:
+        pass
+
+
+def make_players(poses: dict[int, tuple[float, float]], backend_mode: str = "walk"):
+    backend = FakeBackend(mode=backend_mode)
+    players = []
+    for pid, (x, y) in poses.items():
+        p = Player(pid, SimpleNamespace(team_id=OUR_TEAM), backend)
+        players.append(p)
+    return players, backend
+
+
+def make_context(
+    *,
+    now: float = 10.0,
+    ball: tuple[float, float] | None = (0.0, 0.0),
+    teammates: dict[int, tuple[float, float]] | None = None,
+    game: GameControlState | None = None,
+) -> Context:
+    tm = {}
+    for pid, (x, y) in (teammates or {}).items():
+        tm[pid] = RobotState(player_id=pid, pose=Pose2D(x=x, y=y))
+    return Context(
+        now=now,
+        dt=1.0 / 30.0,
+        team_id=OUR_TEAM,
+        field=ADULT_FIELD_DIMENSIONS,
+        game=game,
+        ball=BallState(x=ball[0], y=ball[1]) if ball else None,
+        teammates=tm,
+        opponents={},
+    )
+
+
+def playing_game(
+    *,
+    set_play: SetPlay = SetPlay.NONE,
+    kicking_team: int = 255,
+    stopped: bool = False,
+    state: GameState = GameState.PLAYING,
+) -> GameControlState:
+    teams = tuple(
+        TeamState(team_number=n, players=tuple(PlayerState() for _ in range(20)))
+        for n in (1, 2)
+    )
+    return GameControlState(
+        players_per_team=3,
+        stopped=stopped,
+        state=state,
+        set_play=set_play,
+        kicking_team=kicking_team,
+        secs_remaining=600,
+        secondary_time=0,
+        teams=teams,
+    )
+
+
+def set_store(set_play_phase_since: float | None = None) -> SimpleNamespace:
+    store = SimpleNamespace(
+        prev_phase=None,
+        normal_attacker=None,
+        normal_keeper=None,
+        set_play_taker=None,
+        set_play_ball_start=None,
+        set_play_phase_since=set_play_phase_since,
+    )
+    return store
+
+
+def action_of(player: Player) -> str:
+    return player.action
+
+
+def test_guard_line_recover() -> None:
+    """Keeper behind own goal line must sprint back in front of the line."""
+    poses = {1: (-7.10, 0.30), 2: (-5.0, 2.0), 3: (0.0, 0.0)}
+    players, backend = make_players(poses)
+    ctx = make_context(
+        ball=(-5.0, 0.5),
+        teammates=poses,
+        game=playing_game(),
+    )
+    for p in players:
+        p.context = ctx
+    keeper = players[0]
+    keeper.guard()
+    assert keeper.action == "guard:line_recover", f"action={keeper.action}"
+    assert backend.velocities, "no velocity command"
+    vx, vy, _ = backend.velocities[-1]
+    assert vx > 0.05, f"velocity should point back into the field (body x>0), got {vx}"
+    assert math.hypot(vx, vy) > 0.2, "recover speed too low"
+
+
+def test_emergency_kick_fires_for_non_taker() -> None:
+    """Our throw-in: a nearby non-keeper must kick once the phase is late
+    (v4.6b emergency branch; the v4.6 force branch was dead code)."""
+    ball = (5.0, 4.40)
+    poses = {1: (-6.6, 0.0), 2: (0.0, 0.0), 3: (5.0, 2.80)}  # pid2 far, pid3 1.6m away
+    players, backend = make_players(poses)
+    ctx = make_context(
+        now=100.0,
+        ball=ball,
+        teammates=poses,
+        game=playing_game(set_play=SetPlay.THROW_IN, kicking_team=OUR_TEAM),
+    )
+    for p in players:
+        p.context = ctx
+    store = set_store(set_play_phase_since=100.0 - SET_PLAY_EMERGENCY_KICK_S - 1.0)
+    store.prev_phase = Phase.OUR_SET_PLAY
+    _act_our_set_play(ctx, players, store)
+    labels = {p.id: p.action for p in players}
+    assert backend.kicks, f"no kick command, labels={labels}"
+    assert any("emergency_kick" in a for a in labels.values()), labels
+    # reachable: emergency kicks anyone within reach even when the chosen taker is far
+    assert SET_PLAY_EMERGENCY_REACH_M <= SET_PLAY_NEAR_BALL_M
+
+
+def test_normal_our_set_play_kick_when_close() -> None:
+    """Taker within near-ball distance -> plain setplay kick, no emergency."""
+    ball = (5.0, 4.40)
+    poses = {1: (5.0, 1.0), 2: (5.0, 3.4), 3: (4.9, 3.2)}
+    players, backend = make_players(poses)
+    ctx = make_context(
+        now=50.0,
+        ball=ball,
+        teammates=poses,
+        game=playing_game(set_play=SetPlay.THROW_IN, kicking_team=OUR_TEAM),
+    )
+    for p in players:
+        p.context = ctx
+    store = set_store(set_play_phase_since=50.0)
+    store.prev_phase = Phase.OUR_SET_PLAY
+    _act_our_set_play(ctx, players, store)
+    assert backend.kicks, "expected one kick by taker"
+
+
+def test_no_dead_force_kick_condition() -> None:
+    """Regression: v4.6 shipped a force-kick branch with an unreachable
+    condition (d > NEAR and d <= FORCE_REACH, NEAR=2.2 > FORCE_REACH=2.0)."""
+    src = (ROOT / "src" / "main.py").read_text()
+    assert "setplay:force_kick" not in src, "dead force-kick branch is back"
+    assert "SET_PLAY_FORCE_REACH_M" not in src
+    assert SET_PLAY_NEAR_BALL_M > 0
+
+
+def main() -> int:
+    tests = [
+        test_guard_line_recover,
+        test_emergency_kick_fires_for_non_taker,
+        test_normal_our_set_play_kick_when_close,
+        test_no_dead_force_kick_condition,
+    ]
+    failed = 0
+    for fn in tests:
+        try:
+            fn()
+            print(f"PASS {fn.__name__}")
+        except AssertionError as exc:
+            failed += 1
+            print(f"FAIL {fn.__name__}: {exc}")
+        except Exception as exc:  # noqa: BLE001
+            failed += 1
+            print(f"ERROR {fn.__name__}: {type(exc).__name__}: {exc}")
+    print(f"{len(tests) - failed}/{len(tests)} passed")
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

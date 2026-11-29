@@ -106,3 +106,20 @@ python3 tools/online_submit.py build/candidates/v4.5b-6fb30100.agent \
 3. 4 段无踢的重启需要单独看（球员受罚/球被对方抢先），下一轮用 trace 定位。
 
 真正能压首脚延迟的只有走位（approach 距离/绕后策略），需要在**能跑仿真**的地方验证，回放无法评估运动改动——这也解释了为什么 v4.6 的两处修复必须线上验证。
+
+## 9. v4.6 的 force_kick 是死代码 → 改上 v4.6b（2026-11-30 01:32）
+
+复盘门禁之外补了一层**离线决策单测** `tools/decision_tests.py`（stub 平台包 + 假 backend，构造合成 Context 直接调真实策略函数），第一次跑就抓到一个严重问题：
+
+- v4.6 的「到了不踢」兜底分支条件为
+  `d > SET_PLAY_NEAR_BALL_M(2.2) and d <= SET_PLAY_FORCE_REACH_M(2.0)` → **永远不可能成立**，该分支自上線起就是死代码。
+- 也就是说 v4.6 的定位球首脚修复**实际没生效**（keeper 的 `guard:line_recover` 是正常的，单测已覆盖）。
+- v4.6b 的 emergency 分支（放开 >1.5s 后，任一非门将 ≤2.2m 直接踢）**没有这个矛盾**，单测证明可触发：`test_emergency_kick_fires_for_non_taker` PASS。
+
+处理：
+1. 删除死分支与 `SET_PLAY_FORCE_KICK_S/FRESH_REACH_M` 两个参数（`src/main.py`、`src/param.py`）。
+2. 新增 `tools/decision_tests.py`（4 项：guard:line_recover 触发、emergency_kick 触发、普通主罚踢球、死代码回归）→ `4/4 passed`；纳入提交前门禁（与 py_compile / check_names / static_check / replay_playcheck 并列）。
+3. **上线包改为 v4.6b**：`build/v46b-final.agent`，862365B，sha256 `dcc04a09b105a923891b508be744e3d0ba290da9da4768bc5ecc6080f1d38446`（含 `setplay:emergency_kick` + `guard:line_recover`，不含 `force_kick`）。
+4. autoship 已改为上传该包；回滚包仍是 `build/candidates/v4.5b-6fb30100.agent`。
+
+教训：**决策分支必须被单测覆盖才能上线**——回放只能验证「当时是否触发」，无法验证「给定条件下是否会触发」，死代码可以静默通过所有 replay 门禁。
