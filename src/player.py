@@ -326,9 +326,15 @@ class Player:
         # 都是己方三区静止球(144.4-146.5/549.9-552.5),我方最近者绕位 1.5s
         # 不触球、被对手 0.35m 先捅。方向朝对方半场边线(避免中路送二点)。
         if ball.x < OWN_THIRD_CLEAR_BALL_X:
+            # v4.17-clean: 己方三区解围改为「朝前场边线」而不是中线 (0, ±(half_w-1.2)).
+            # 证据: out-cost audit 显示己方三区触球后 29% 让对手 12s 内进我方三区;
+            # 推到前场边线 (half_l-2.2, ±(half_w-1.2)) 远离中路, 减少被就地反击。
             side = 1.0 if ball.y >= 0.0 else -1.0
             self.action = "attack:own_third_clear"
-            return angle_to(ball.x, ball.y, 0.0, side * (half_w - 1.2)), KICK_POWER_CLEAR
+            return (
+                angle_to(ball.x, ball.y, half_l - 2.2, side * (half_w - 1.2)),
+                KICK_POWER_CLEAR,
+            )
 
         # 己方半场被贴身逼抢:向前解围,别在门前横传。v2.12(P1): 落点改朝边线,
         # 避免解围从对方底线出界白送门球(第 7 场 2 次)或中路送二点。

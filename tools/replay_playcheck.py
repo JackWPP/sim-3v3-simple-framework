@@ -406,6 +406,7 @@ def run_playcheck(
     main_mod,
     limit_frames: int | None = None,
     show_traceback: bool = True,
+    our_side: str = "home",
 ) -> dict:
     from src.framework import types as T  # noqa: WPS433 - 延迟导入（依赖桩）
 
@@ -426,6 +427,47 @@ def run_playcheck(
     exceptions: list[dict] = []
     first_tb: str | None = None
     checked = 0
+    cur_ctx: dict = {"t": 0.0, "snap": None, "ball_xy": None}
+    kick_trace: list[dict] = []
+    move_trace: list[dict] = []
+    frame_trace: list[dict] = []
+    last_move: dict[int, tuple[float, float, float]] = {}
+    for _p in players:
+        _be = _p._backend
+        _orig_kick = _be.kick
+        def _mk(pid, orig):
+            def _k(direction, power, ball_x, ball_y):
+                kick_trace.append({
+                    "kind": "kick",
+                    "t": cur_ctx["t"],
+                    "pid": pid,
+                    "dir": float(direction),
+                    "power": float(power),
+                    "ball": [float(ball_x), float(ball_y)],
+                    "snap": dict(cur_ctx["snap"] or {}),
+                    "ball_xy": cur_ctx["ball_xy"],
+                })
+                orig(direction, power, ball_x, ball_y)
+            return _k
+        _be.kick = _mk(_p.id, _orig_kick)
+    for _p in players:
+        _be = _p._backend
+        _orig_vel = _be.set_velocity
+        def _mv(pid, orig):
+            def _v(vx, vy, vyaw):
+                prev = last_move.get(pid)
+                cur = (float(vx), float(vy), float(vyaw))
+                if prev is None or any(abs(a - b) > 1e-4 for a, b in zip(cur, prev)):
+                    last_move[pid] = cur
+                    move_trace.append({
+                        "kind": "move",
+                        "t": cur_ctx["t"],
+                        "pid": pid,
+                        "v": [round(cur[0], 4), round(cur[1], 4), round(cur[2], 4)],
+                    })
+                orig(vx, vy, vyaw)
+            return _v
+        _be.set_velocity = _mv(_p.id, _orig_vel)
     for frame in frames:
         if limit_frames is not None and checked >= limit_frames:
             break
@@ -436,8 +478,9 @@ def run_playcheck(
         game_state = T.GameState[snap["state"]] if snap["state"] in T.GameState.__members__ else T.GameState.PLAYING
         set_play = T.SetPlay[snap["set_play"]] if snap["set_play"] in T.SetPlay.__members__ else T.SetPlay.NONE
         home_players = []
+        pen_side = our_side
         for pid in range(1, 21):
-            penalized = recon.penalty_of("home", pid, t)
+            penalized = recon.penalty_of(pen_side, pid, t)
             home_players.append(
                 T.PlayerState(
                     penalty=T.Penalty.ILLEGAL_POSITIONING if penalized else T.Penalty.NONE,
@@ -448,7 +491,10 @@ def run_playcheck(
             state=game_state,
             stopped=snap["stopped"],
             set_play=set_play,
-            kicking_team=snap["kicking_team"],
+            kicking_team=(
+                ({1: 2, 2: 1}.get(int(snap["kicking_team"]), 0) if our_side == "away"
+                 else snap["kicking_team"])
+            ),
             secondary_time=snap["secondary_time"],
             teams=(T.TeamState(team_number=1, players=tuple(home_players)), T.TeamState(team_number=2)),
         )
@@ -464,7 +510,7 @@ def run_playcheck(
                 pose=T.Pose2D(float(pos[0]), float(pos[1]), yaw_from_quat(quat)),
                 last_seen_at=0.0,
             )
-            if robot.get("side") == "home":
+            if robot.get("side") == our_side:
                 teammates[state.player_id] = state
             else:
                 opponents[state.player_id] = state
@@ -482,6 +528,24 @@ def run_playcheck(
         )
         for p in players:
             p.context = ctx
+        cur_ctx["t"] = t
+        cur_ctx["ball_xy"] = ball_xy
+        cur_ctx["snap"] = {
+            "state": snap["state"],
+            "set_play": snap["set_play"],
+            "kicking_team": (
+                ({1: 2, 2: 1}.get(int(snap["kicking_team"]), 0) if our_side == "away"
+                 else snap["kicking_team"])
+            ),
+            "stopped": snap["stopped"],
+            "secondary_time": snap["secondary_time"],
+        }
+        frame_trace.append({
+            "kind": "frame", "t": t, "snap": dict(cur_ctx["snap"]),
+            "ball": ball_xy,
+            "tm": [[pid, round(st.pose.x, 3), round(st.pose.y, 3)]
+                   for pid, st in teammates.items() if st.pose is not None],
+        })
         checked += 1
         try:
             main_mod.SoccerSimAgent.play(ctx, players, store)
@@ -530,6 +594,9 @@ def run_playcheck(
 
     return {
         "uuid": uuid,
+        "kick_trace": kick_trace,
+        "move_trace": move_trace,
+        "frame_trace": frame_trace,
         "frames": len(frames),
         "checked_frames": checked,
         "exceptions": exceptions,
@@ -553,6 +620,7 @@ def print_report(result: dict, strategy_desc: str) -> None:
     )
     print(f"   strategy: {strategy_desc}")
     print(f"   play() 调用: {result['checked_frames']} 帧（跳过缺球/缺队友帧）")
+    print(f"   kick 决策: {len(result.get('kick_trace') or [])} 次")
     excs = result["exceptions"]
     if excs:
         print(f"   ❌ 异常: {len(excs)} 帧 ({100.0 * len(excs) / max(1, result['checked_frames']):.1f}%)")
@@ -610,6 +678,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--git-ref", default=None, help="改用 git 历史版本（如 5f60659），与 --src 二选一")
     parser.add_argument("--limit-frames", type=int, default=None, help="只跑前 N 帧（调试用）")
     parser.add_argument("--json", default=None, help="把结果写入 JSON 文件")
+    parser.add_argument("--trace-out", default=None, help="把逐次 kick 决策写成 JSONL")
+    parser.add_argument("--our-side", choices=("home", "away"), default="home",
+                        help="哪一侧是我方(默认 home; away 时反转 team 编号)")
     args = parser.parse_args(argv)
     if args.src and args.git_ref:
         print("[replay_playcheck] --src 与 --git-ref 不能同时使用", file=sys.stderr)
@@ -623,7 +694,19 @@ def main(argv: list[str] | None = None) -> int:
     for uuid in args.uuids:
         manifest = load_manifest(uuid, matches_dir)
         frames = load_frames(uuid, manifest, matches_dir)
-        result = run_playcheck(uuid, matches_dir, frames, manifest, main_mod, args.limit_frames)
+        result = run_playcheck(uuid, matches_dir, frames, manifest, main_mod, args.limit_frames,
+                               our_side=args.our_side)
+        if args.trace_out:
+            with open(args.trace_out, "a", encoding="utf-8") as fh:
+                for row in result.get("frame_trace", []):
+                    row = dict(row, uuid=uuid)
+                    fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+                for row in result.get("kick_trace", []):
+                    row = dict(row, uuid=uuid)
+                    fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+                for row in result.get("move_trace", []):
+                    row = dict(row, uuid=uuid)
+                    fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         print_report(result, desc)
         results.append(result)
         if result["exceptions"]:

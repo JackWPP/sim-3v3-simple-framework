@@ -168,14 +168,14 @@ KICK_POWER_LINE_CLEAR = 4.5  # 贴边线活球解围(向场内)力度
 # ======================================================================
 # 距对方球门该距离内才直接射门;更远时改为短推带球推进,避免无意义大脚把
 # 球权直接交还对方(线上 replay 实测:从任何位置都朝门开大脚,导致球权快速丢失)。
-SHOOT_RANGE_M = 6.5
+SHOOT_RANGE_M = 3.5
 # 射门基础力度(再加距离修正,上限 KICK_POWER_CAP)。
 KICK_POWER_SHOOT_BASE = 5.0
 # 射门瞄准点离门柱内侧的距离(m),门半宽 1.3。
 SHOOT_TARGET_INSET_M = 0.45
 # 一次推进(带球)把球往前送的理想距离(m)与力度。
-PROGRESS_AHEAD_M = 3.0
-KICK_POWER_DRIBBLE = 4.2
+PROGRESS_AHEAD_M = 2.4
+KICK_POWER_DRIBBLE = 3.8
 # 己方半场被逼抢时的解围力度。
 KICK_POWER_CLEAR = 6.5
 # 支援球员(非门将、非持球人)站位参数。
@@ -474,11 +474,11 @@ WATCHDOG_TOUCHLINE_PUSH_M = 1.5      # 看门狗贴线特判沿长轴推距
 # ---------------------------------------------------------------------------
 FRONT_THIRD_BALL_X = 0.0           # ball.x > 该值视为前场
 FRONT_PUSH_MAX_BALL_SPEED_MPS = 1.0  # 球速 < 该值视为静态/半静态球
-FRONT_SHOOT_RANGE_M = 6.5          # 前场静态球射程(原 SHOOT_RANGE_M 6.5)
+FRONT_SHOOT_RANGE_M = 3.5          # 前场静态球射程(原 SHOOT_RANGE_M 6.5)
 FRONT_SHOT_POWER = 9.0             # 前场射门力度(<= KICK_POWER_MAX 10)
 FRONT_SHOT_INSET_M = 0.45          # 瞄门柱内侧距离
 FRONT_PUSH_MIN_M = 2.2             # 推进最小推进距离(球向对方门方向)
-FRONT_PUSH_POWER = 7.0             # 推进踢力度
+FRONT_PUSH_POWER = 4.6             # 推进踢力度
 FRONT_PUSH_OPP_CLEAR_M = 1.2       # 推进目标横向避开最近对手的距离
 
 # v4.1(analyst docs/kb/reviews/keeper-predict-spec.md + Lead m04611):门将按球速
