@@ -37,3 +37,21 @@
 - 若归因协议可用，把它固化为 `tools/match_version_fingerprint.py` 并由 watcher 赛后自动跑；
 - 每次切换默认代码后，记录 `shipped_at`（已有 `/tmp/.ship-state.json`），与后续场次的
   `created_at/scheduled_at` 对照，积累「绑定时刻」的经验证据。
+
+## 6. 归因工具实现与实测（round 56）
+
+新增 `tools/match_version_fingerprint.py <uuid> --refs "name=gitref,..."`：
+- 从回放 `commandIntents.robots[].kick` 提取我方 kick session 起始（robot1-3、session_id 变化）；
+- 用 `replay_playcheck --git-ref` 在**历史位姿**上重放候选版本，把逐帧 kick 调用折叠成 kick episode；
+- 以「时间 ±0.4s、方向 ±0.20rad、力度 ±1.0」为严格匹配，输出严格/宽松命中率与中位角度误差。
+
+实测（1cdb70c3，我方 home；该场实际是 v4.5b 时代）：
+- 实际 84 个 kick session；v4.6 预测 87 episode、v4.13 预测 87 episode（**结构对齐良好**）；
+- v4.6 严格命中 44.0%、宽松 51.2%、中位角误差 0.071 rad；
+- v4.13 严格命中 39.3%、宽松 45.2%、中位角误差 0.079 rad；
+- v4.5b 与 v4.6 两版预测在多数回放帧上一致（差异机制只影响门将回线与定位球第一脚，历史回放中极少触发）→ 判定 **ambiguous**。
+
+结论：
+1. 工具能对齐 kick 时序结构（预测 episode 数 ≈ 实际 session 数），但对**行为差异细微**的版本（v4.5b vs v4.6）无法自信归因；差 ≥6pp 才判 best。
+2. 因此第 5 轮若开赛，结果默认标记 `code=ambiguous`，**不计入 v4.6 的 A/B treatment**；只用于「赢/输、失球类型」等策略层面判断（决策树第 1–2 闸门仍适用，第 3 闸门起需注明版本不可归因）。
+3. 对行为差异大的候选（v4.11 反抢、v4.13 retention 在触发场景）本工具可给出可判别的分数，上线后用它验证「平台确实运行了新包」。
