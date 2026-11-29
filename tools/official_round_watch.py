@@ -83,7 +83,31 @@ def archive(uuid: str, out_dir: str) -> bool:
     return ok > 0
 
 
-def once(out_dir: str, log: str) -> int:
+AB_METRICS_JSON = "/tmp/official_metrics.json"
+
+
+def _run_ab(out_dir: str, baseline: str, since: str, out_md: str) -> None:
+    """After a new replay: recompute metrics and append the A/B readout."""
+    try:
+        subprocess.run(
+            [sys.executable, "tools/official_metrics.py", "--dir", out_dir, "--json", AB_METRICS_JSON],
+            check=False, capture_output=True, text=True, timeout=1800,
+        )
+        cmd = [sys.executable, "tools/official_ab_report.py",
+               "--baseline", baseline, "--treatment", AB_METRICS_JSON,
+               "--archive-dir", out_dir]
+        if since:
+            cmd += ["--since", since]
+        if out_md:
+            cmd += ["--out", out_md]
+        r = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=300)
+        verdict = [ln for ln in r.stdout.splitlines() if ln.startswith("## 判定")]
+        print("  [ab] " + (verdict[0] if verdict else "report failed"))
+    except Exception as exc:  # noqa: BLE001
+        print(f"  [ab] skipped: {exc}", file=sys.stderr)
+
+
+def once(out_dir: str, log: str, ab_baseline: str = "", ab_since: str = "", ab_out: str = "") -> int:
     seen = load_seen()
     url = f"{API}/matches?player_id={PLAYER_ID}&source=OFFICIAL&page_size=50&ordering=-created_at"
     items = (get_json(url).get("data") or {}).get("list") or []
@@ -96,7 +120,8 @@ def once(out_dir: str, log: str) -> int:
             continue
         line = fmt(m)
         print(line)
-        archive(uuid, out_dir)
+        if archive(uuid, out_dir) and ab_baseline:
+            _run_ab(out_dir, ab_baseline, ab_since, ab_out)
         with open(log, "a") as f:
             f.write("- " + line + "\n")
         seen.append(uuid)
@@ -113,15 +138,18 @@ def main() -> int:
     ap.add_argument("--interval", type=float, default=60)
     ap.add_argument("--out-dir", default="/tmp/official")
     ap.add_argument("--log", default=LOG)
+    ap.add_argument("--ab-baseline", default="", help="official_metrics JSON of the baseline era")
+    ap.add_argument("--ab-since", default="", help="ISO time when the treatment version started")
+    ap.add_argument("--ab-out", default="", help="markdown file to append the A/B report to")
     a = ap.parse_args()
-    once(a.out_dir, a.log)
+    once(a.out_dir, a.log, a.ab_baseline, a.ab_since, a.ab_out)
     if a.once or a.minutes <= 0:
         return 0
     end = time.time() + a.minutes * 60
     while time.time() < end:
         time.sleep(a.interval)
         try:
-            once(a.out_dir, a.log)
+            once(a.out_dir, a.log, a.ab_baseline, a.ab_since, a.ab_out)
         except Exception as exc:  # noqa: BLE001
             print(f"[watch] error: {exc}", file=sys.stderr)
     return 0

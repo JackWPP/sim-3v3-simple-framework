@@ -1,0 +1,126 @@
+[
+ {
+  "uuid": "1cdb70c3-b8f1-4377-a013-54d7abab1976",
+  "ours": "home",
+  "gf": 2,
+  "ga": 1,
+  "result": "W",
+  "our_penalties": {},
+  "opp_penalties": 9,
+  "restarts": {
+   "goal_kick_setup": 10,
+   "throw_in_setup": 19,
+   "corner_kick_setup": 4
+  },
+  "frames": 6632,
+  "nearest_goal_robot_max_depth_m": 0.063,
+  "nearest_goal_robot_at_line_frames": 26,
+  "nearest_goal_robot_behind_line_frames": 12,
+  "keeper_median_ball_gap": 6.64,
+  "our_third_no_press_frames": 393
+ },
+ {
+  "uuid": "3c91cebb-3f73-4def-95cc-0783bf1cdcb6",
+  "ours": "home",
+  "gf": 1,
+  "ga": 0,
+  "result": "W",
+  "our_penalties": {
+   "free_kick_avoidance_radius": 1
+  },
+  "opp_penalties": 0,
+  "restarts": {
+   "throw_in_setup": 10,
+   "goal_kick_setup": 6,
+   "corner_kick_setup": 1
+  },
+  "frames": 5929,
+  "nearest_goal_robot_max_depth_m": 0.412,
+  "nearest_goal_robot_at_line_frames": 65,
+  "nearest_goal_robot_behind_line_frames": 50,
+  "keeper_median_ball_gap": 7.13,
+  "our_third_no_press_frames": 319
+ },
+ {
+  "uuid": "79ed9bb6-7c3d-41a6-bd0e-4b7b496bae9d",
+  "ours": "away",
+  "gf": 0,
+  "ga": 3,
+  "result": "L",
+  "our_penalties": {},
+  "opp_penalties": 1,
+  "restarts": {
+   "throw_in_setup": 21,
+   "corner_kick_setup": 2,
+   "goal_kick_setup": 8
+  },
+  "frames": 6721,
+  "nearest_goal_robot_max_depth_m": 0.472,
+  "nearest_goal_robot_at_line_frames": 130,
+  "nearest_goal_robot_behind_line_frames": 114,
+  "keeper_median_ball_gap": 6.43,
+  "our_third_no_press_frames": 118
+ },
+ {
+  "uuid": "890adfc4-92d1-4055-a251-d664a847ba48",
+  "ours": "away",
+  "gf": 0,
+  "ga": 1,
+  "result": "L",
+  "our_penalties": {
+   "fallenRobot": 1,
+   "free_kick_avoidance_radius": 1
+  },
+  "opp_penalties": 1,
+  "restarts": {
+   "goal_kick_setup": 11,
+   "throw_in_setup": 18,
+   "corner_kick_setup": 1
+  },
+  "frames": 6212,
+  "nearest_goal_robot_max_depth_m": 0.052,
+  "nearest_goal_robot_at_line_frames": 58,
+  "nearest_goal_robot_behind_line_frames": 12,
+  "keeper_median_ball_gap": 5.35,
+  "our_third_no_press_frames": 962
+ },
+ {
+  "uuid": "9f2616b3-2e6c-4fe5-9c82-211bf6f6c10b",
+  "ours": "away",
+  "gf": 0,
+  "ga": 2,
+  "result": "L",
+  "our_penalties": {
+   "stopped_motion": 1,
+   "fallenRobot": 1
+  },
+  "opp_penalties": 1,
+  "restarts": {
+   "throw_in_setup": 21,
+   "goal_kick_setup": 13,
+   "corner_kick_setup": 4
+  },
+  "frames": 6897,
+  "nearest_goal_robot_max_depth_m": 0.443,
+  "nearest_goal_robot_at_line_frames": 126,
+  "nearest_goal_robot_behind_line_frames": 62,
+  "keeper_median_ball_gap": 4.7,
+  "our_third_no_press_frames": 664
+ },
+ {
+  "uuid": "c19234dd-6bd4-4441-996c-2718dd1466cf",
+  "ours": "home",
+  "gf": 1,
+  "ga": 10,
+  "result": "L",
+  "our_penalties": {},
+  "opp_penalties": 0,
+  "restarts": {},
+  "frames": 5425,
+  "nearest_goal_robot_max_depth_m": -0.091,
+  "nearest_goal_robot_at_line_frames": 0,
+  "nearest_goal_robot_behind_line_frames": 0,
+  "keeper_median_ball_gap": 3.26,
+  "our_third_no_press_frames": 167
+ }
+]

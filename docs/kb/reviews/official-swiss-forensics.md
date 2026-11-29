@@ -143,3 +143,21 @@ python3 tools/online_submit.py build/candidates/v4.5b-6fb30100.agent \
    `SET_PLAY_PASS_MIN_DIST_M=2.5`）与门将 `guard:line_recover`。
 3. 保留 `tools/decision_tests.py`（8/8）作为提交前门禁；回放无法验证运动类改动，
    该结论只能靠线上 A/B 证明。
+
+## §10 上线后的自动判读闭环（login → ship → 回放 → 判定）
+
+登录恢复后由三条命令组成闭环，无需人工取数：
+
+1. `autoship.py`（已后台常驻）：等到 token 即上传 v4.6（`build/v46-final.agent`，sha `a40ae045…`）、
+   设为默认、并启用回滚看门狗（2 场「我方罚单≥2 且非胜」或单场失球≥4 → 自动回滚 v4.5b）。
+2. `official_round_watch.py --out-dir /tmp/official --ab-baseline docs/kb/reviews/official-baseline-metrics.json \
+   --ab-since <ship-time> --ab-out docs/kb/reviews/official-ab-report.md`
+   —— 新 FINISHED 官方场次自动下载回放，随即跑 `official_metrics.py` + `official_ab_report.py`，
+   把「判定: KEEP/ITERATE/ROLLBACK/WAIT」一行打到日志。
+3. 人（或下一轮 goal round）读 `official-ab-report.md` 决定下一步：KEEP 继续观察；ITERATE 只改一处；
+   ROLLBACK 已由 autoship 自动执行。
+
+判定协议（预先登记，避免事后调参）：KEEP = treatment 门将越线帧/场中位 ≤ 基线中位（31 帧）的 50%，
+且我方罚单不劣于基线中位（0.5/场）、进球中位不劣于基线（0.5/场）；ROLLBACK = 任一单场失球 ≥4，或
+≥2 场「我方罚单 ≥2 且非胜」；其余为 ITERATE。基线 6 场明细见 `docs/kb/reviews/official-baseline-metrics.md`
+与 `official-baseline-metrics.json`（可直接作为 `--ab-baseline` 输入）。
