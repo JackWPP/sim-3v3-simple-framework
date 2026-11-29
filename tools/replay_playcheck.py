@@ -429,7 +429,9 @@ def run_playcheck(
     checked = 0
     cur_ctx: dict = {"t": 0.0, "snap": None, "ball_xy": None}
     kick_trace: list[dict] = []
+    move_trace: list[dict] = []
     frame_trace: list[dict] = []
+    last_move: dict[int, tuple[float, float, float]] = {}
     for _p in players:
         _be = _p._backend
         _orig_kick = _be.kick
@@ -448,6 +450,24 @@ def run_playcheck(
                 orig(direction, power, ball_x, ball_y)
             return _k
         _be.kick = _mk(_p.id, _orig_kick)
+    for _p in players:
+        _be = _p._backend
+        _orig_vel = _be.set_velocity
+        def _mv(pid, orig):
+            def _v(vx, vy, vyaw):
+                prev = last_move.get(pid)
+                cur = (float(vx), float(vy), float(vyaw))
+                if prev is None or any(abs(a - b) > 1e-4 for a, b in zip(cur, prev)):
+                    last_move[pid] = cur
+                    move_trace.append({
+                        "kind": "move",
+                        "t": cur_ctx["t"],
+                        "pid": pid,
+                        "v": [round(cur[0], 4), round(cur[1], 4), round(cur[2], 4)],
+                    })
+                orig(vx, vy, vyaw)
+            return _v
+        _be.set_velocity = _mv(_p.id, _orig_vel)
     for frame in frames:
         if limit_frames is not None and checked >= limit_frames:
             break
@@ -575,6 +595,7 @@ def run_playcheck(
     return {
         "uuid": uuid,
         "kick_trace": kick_trace,
+        "move_trace": move_trace,
         "frame_trace": frame_trace,
         "frames": len(frames),
         "checked_frames": checked,
@@ -681,6 +702,9 @@ def main(argv: list[str] | None = None) -> int:
                     row = dict(row, uuid=uuid)
                     fh.write(json.dumps(row, ensure_ascii=False) + "\n")
                 for row in result.get("kick_trace", []):
+                    row = dict(row, uuid=uuid)
+                    fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+                for row in result.get("move_trace", []):
                     row = dict(row, uuid=uuid)
                     fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         print_report(result, desc)
