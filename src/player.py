@@ -858,6 +858,23 @@ class Player:
         ty = ay + vy * t
         return tx, ty, dist(pose.x, pose.y, tx, ty), raw_t
 
+    def _ball_velocity_est(self) -> tuple[float, float]:
+        """v4.9: 同帧缓存估计球速度(场地系 m/s),用于「不对快球起 kick」。"""
+        ctx = self.context
+        ball = ctx.ball if ctx is not None else None
+        if ball is None:
+            self._ball_prev_fb = None
+            return (0.0, 0.0)
+        now = ctx.now
+        prev = getattr(self, "_ball_prev_fb", None)
+        self._ball_prev_fb = (ball.x, ball.y, now)
+        if prev is None:
+            return (0.0, 0.0)
+        dt = now - prev[2]
+        if dt <= 1e-3 or dt > 0.6:
+            return (0.0, 0.0)
+        return ((ball.x - prev[0]) / dt, (ball.y - prev[1]) / dt)
+
     def attack(self, kick_target: tuple[float, float] | None = None) -> None:
         """追球射门。踢向 ``kick_target``(默认对方球门中心)。
 
@@ -988,6 +1005,26 @@ class Player:
                 self._attack_wd = {"t0": now, "x": self.pose.x, "y": self.pose.y}
                 return
             self._attack_wd = {"t0": now, "x": self.pose.x, "y": self.pose.y}
+        # v4.9: 球速门控——对追不上的滚动球不进入 kick 任务(回放审计:快球
+        # session 中位仅 0.43s 即被撤销且不触球),改为预判落点走位拦截。
+        if not self._kicking:
+            bvx, bvy = self._ball_velocity_est()
+            bspeed = math.hypot(bvx, bvy)
+            if bspeed > KICK_CHASE_MAX_BALL_SPEED_MPS and d > KICK_CHASE_MIN_DIST_M:
+                half_l = self.context.field.length / 2.0
+                half_w = self.context.field.width / 2.0
+                lead = KICK_INTERCEPT_LEAD_S
+                ix = clamp(ball.x + bvx * lead, -half_l + 0.3, half_l - 0.3)
+                iy = clamp(ball.y + bvy * lead, -half_w + 0.3, half_w - 0.3)
+                self.action = "attack:intercept"
+                self.walk_to(
+                    (ix, iy),
+                    face=angle_to(self.pose.x, self.pose.y, ball.x, ball.y),
+                    avoid_ball=False,
+                    avoid_robots=True,
+                )
+                self._attack_wd = {"t0": now, "x": self.pose.x, "y": self.pose.y}
+                return
         self._kicking = d <= (KICK_EXIT_M if self._kicking else KICK_ENTER_M)
         if self._kicking:
             half_l = self.context.field.length / 2.0

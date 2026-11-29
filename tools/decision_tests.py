@@ -329,6 +329,40 @@ def test_guard_clear_ball_near_goal() -> None:
     assert backend.kicks, "keeper should have started a clear kick"
 
 
+def test_attack_intercepts_fast_ball_instead_of_kick() -> None:
+    """v4.9: 球速 >1.2 m/s 且距球 >0.8 m 时不进 kick 任务,改为预判走位。"""
+    poses = {1: (-1.0, 0.0), 2: (-4.0, 2.0), 3: (-4.0, -2.0)}
+    players, backend = make_players(poses)
+    ctx = make_context(
+        now=50.0, ball=(1.0, 0.4), teammates=poses,
+        game=playing_game(set_play=SetPlay.NONE, kicking_team=255),
+    )
+    p = players[0]
+    p.context = ctx
+    # 球以 2.5 m/s 向 +x 滚动(1/30 s 前在 x=0.9167)
+    p._ball_prev_fb = (1.0 - 2.5 / 30.0, 0.4, 50.0 - 1.0 / 30.0)
+    p.attack()
+    assert p.action == "attack:intercept", p.action
+    assert not backend.kicks, backend.kicks
+    assert backend.velocities, "intercept must command a walk"
+
+
+def test_attack_kicks_slow_ball() -> None:
+    """v4.9 反向:静止/慢球不应被门控拦截(仍进入 kick)。"""
+    poses = {1: (-1.0, 0.0), 2: (-4.0, 2.0), 3: (-4.0, -2.0)}
+    players, backend = make_players(poses)
+    ctx = make_context(
+        now=60.0, ball=(0.5, 0.0), teammates=poses,
+        game=playing_game(set_play=SetPlay.NONE, kicking_team=255),
+    )
+    p = players[0]
+    p.context = ctx
+    p._ball_prev_fb = (0.5 - 0.05 / 30.0, 0.0, 60.0 - 1.0 / 30.0)
+    p.attack()
+    assert p.action != "attack:intercept", p.action
+    assert backend.kicks or p._kicking, "slow ball should still enter kick"
+
+
 def main() -> int:
     tests = [
         test_guard_line_recover,
@@ -339,6 +373,8 @@ def main() -> int:
         test_stopped_phase_is_really_still,
         test_our_kickoff_passes_to_receiver,
         test_guard_clear_ball_near_goal,
+        test_attack_intercepts_fast_ball_instead_of_kick,
+        test_attack_kicks_slow_ball,
     ]
     failed = 0
     for fn in tests:

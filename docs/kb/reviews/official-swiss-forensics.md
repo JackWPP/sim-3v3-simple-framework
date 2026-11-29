@@ -182,3 +182,34 @@ corner / free kick），取「我方第一脚触球使 set play 结束（ball_fr
 → 上线后（v4.6）用同一脚本重跑，retention 变化作为「定位球首脚是否更安全」的客观指标，
 并已接入 `tools/official_ab_report.py --retention-baseline/--retention-treatment` 自动对比
 （KEEP 期望 retention 不低于基线、越多越好）。基线 JSON：`docs/kb/reviews/official-restart-retention.json`。
+
+
+---
+
+## §17 v4.9 候选：kick 球速门控（未上线，等 v4.6 官方首战后按序验证）
+
+### 证据（`docs/kb/reviews/official-kick-audit.md`，6 场官方归档）
+
+- 我方 580 个 kick session，只有 **271/580 = 47%** 在 [t0, t1+1.2s] 内触到球；未命中 session 时长中位 0.21–0.79s，命中 1.5–6.3s -> 「对追不上的球起 kick、很快撤销」的空转。
+- 起始球速分桶（n / session 时长中位）：`<0.5 m/s` 207 / **2.55s**、`0.5–1.2` 77 / 0.21s、`1.2–2.0` 78 / 1.58s、`>=2.0` **218 / 0.43s**。
+- 负结果：起始距球距离不是主因（未命中 1.11–1.76m vs 命中 0.45–1.60m），故**不收紧 KICK_ENTER**。
+- 离线估算门控触发率：历史 kick start（494 次）中 **209 次（42.3%）** 满足「球速 >1.2 m/s 且 d>0.8m」-> 会被 v4.9 拦下，与快球桶一致。
+
+### 改动（v49 分支，基线 = v46 tip 7d1b769）
+
+- `src/param.py` 新增 `KICK_CHASE_MAX_BALL_SPEED_MPS=1.2`、`KICK_CHASE_MIN_DIST_M=0.8`、`KICK_INTERCEPT_LEAD_S=0.35`。
+- `src/player.py` 新增 `Player._ball_velocity_est()`（同帧缓存差分，dt 限 1e-3..0.6s）。
+- `Player.attack()` 在 `self._kicking = ...` 之前插入门控：未处于 kick 且 `speed>1.2` 且 `d>0.8` -> `action="attack:intercept"`，`walk_to` 预判点 `ball + v*0.35s`（clamp 场内 0.3m），不发 kick。
+
+### 门禁（全部通过）
+
+- `tools/decision_tests.py` 新增 2 项：快球必须 `attack:intercept` 且无 kick 指令；慢球必须仍进 kick -> **10/10 PASS**。
+- `py_compile` / `tools/check_names.py` CHECK_OK / `tools/static_check.py` STATIC_CHECK_OK。
+- 4 场官方回放 replay 门禁（正确 side）：890adfc4 away、79ed9bb6 away、9f2616b3 away、1cdb70c3 home -> **4/4 PASS**。
+- 候选包 `build/candidates/v49-kickgate.agent`，863035B，sha256 `f9be6e5bafb17a97b93789cf0e9d2b27f8c32f9f799e090cad4ebec57244dfa6`。
+
+### 上线门槛（预注册，按序一次只改一个变量）
+
+1. 等 11:00 官方第 5 轮（v4.6 首战）结果与 `official-ab-v46.md` 判定；
+2. 若 v4.6 判定 KEEP/ITERATE：**先 ship v4.9**（kick 命中率是最大执行缺陷），跑 1–2 场官方赛，看 `official_kick_audit` 命中率是否从 47% 升到 ≥60%；
+3. 再按 retention（基线 54.7%）决定 v4.7；v4.8（前场力度/落点）排最后。

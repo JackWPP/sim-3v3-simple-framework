@@ -67,6 +67,14 @@ KICK_ENTER_M = 2.0             # 距球小于该值进入踢球状态
 KICK_EXIT_M = 2.5              # 踢球中距球大于该值才退出踢球状态
 CHASE_BEHIND_M = 0.35          # 追球时站到球后方的距离
 
+# v4.9(官方回放 kick 审计): 580 个我方 kick session 只有 47% 最终触到球;
+# 起始球速 >=2.0 m/s 的 session(n=218)时长中位仅 0.43s,<0.5 m/s 的(n=207)
+# 中位 2.55s —— 多数失败是「对滚动球起 kick、追不上就撤销」的空转。
+# 球速超过该值且距离超过 KICK_CHASE_MIN_DIST_M 时不进 kick,先走位拦截。
+KICK_CHASE_MAX_BALL_SPEED_MPS = 1.2
+KICK_CHASE_MIN_DIST_M = 0.8
+KICK_INTERCEPT_LEAD_S = 0.35
+
 
 # ======================================================================
 # Player 技术动作参数：守门 / 支援 
