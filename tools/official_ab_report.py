@@ -74,6 +74,8 @@ def main() -> int:
     ap.add_argument("--treatment", required=True)
     ap.add_argument("--since", default="", help="ISO time; treatment = matches created at/after this")
     ap.add_argument("--archive-dir", default="/tmp/official")
+    ap.add_argument("--retention-baseline", default="")
+    ap.add_argument("--retention-treatment", default="")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
 
@@ -139,6 +141,38 @@ def main() -> int:
                 f"无回归但门将改善不达标：越线帧中位 {t_behind} vs 基线 {base_behind}；"
                 "下一版只动一处（门将线深/解围方向）"
             )
+
+    # optional restart-retention comparison
+    if a.retention_baseline and a.retention_treatment:
+        try:
+            def _agg(path, apply_since=False):
+                d = json.load(open(path))
+                rows = d.get("rows") or d.get("list") or []
+                if apply_since and since is not None:
+                    kept = []
+                    for r in rows:
+                        ca = r.get("created_at")
+                        if not ca:
+                            kept.append(r)
+                            continue
+                        try:
+                            if dt.datetime.fromisoformat(ca.replace("Z", "+00:00")) >= since:
+                                kept.append(r)
+                        except Exception:
+                            kept.append(r)
+                    rows = kept
+                n = sum(r.get("restart_kicks", 0) for r in rows)
+                k = sum(r.get("retention_1_5s", 0) for r in rows)
+                return (n, k, round(100.0 * k / n, 1) if n else None)
+            bn, bk, bp = _agg(a.retention_baseline)
+            tn, tk, tp = _agg(a.retention_treatment, apply_since=True)
+            lines.append(f"\n## 重启后1.5s控球权（restart retention）\n")
+            lines.append(f"- baseline: {bk}/{bn} = {bp}%")
+            lines.append(f"- treatment: {tk}/{tn} = {tp}%")
+            if bp is not None and tp is not None:
+                lines.append(f"- Δ = {round(tp - bp, 1)} pp（正=比基线更能抢回/控制二点球）")
+        except Exception as exc:  # noqa: BLE001
+            lines.append(f"\n(restart-retention 部分失败: {exc})")
 
     lines.append(f"\n## 判定: **{verdict}**\n")
     lines.append(f"- 理由: {why}\n")

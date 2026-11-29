@@ -84,17 +84,25 @@ def archive(uuid: str, out_dir: str) -> bool:
 
 
 AB_METRICS_JSON = "/tmp/official_metrics.json"
+AB_RETENTION_JSON = "/tmp/restart_retention.json"
+RETENTION_BASELINE_DEFAULT = "docs/kb/reviews/official-restart-retention.json"
 
 
-def _run_ab(out_dir: str, baseline: str, since: str, out_md: str) -> None:
+def _run_ab(out_dir: str, baseline: str, since: str, out_md: str, retention_baseline: str = RETENTION_BASELINE_DEFAULT) -> None:
     """After a new replay: recompute metrics and append the A/B readout."""
     try:
         subprocess.run(
             [sys.executable, "tools/official_metrics.py", "--dir", out_dir, "--json", AB_METRICS_JSON],
             check=False, capture_output=True, text=True, timeout=1800,
         )
+        subprocess.run(
+            [sys.executable, "tools/restart_retention.py", "--dir", out_dir, "--json", AB_RETENTION_JSON],
+            check=False, capture_output=True, text=True, timeout=1800,
+        )
         cmd = [sys.executable, "tools/official_ab_report.py",
                "--baseline", baseline, "--treatment", AB_METRICS_JSON,
+               "--retention-baseline", retention_baseline or "",
+               "--retention-treatment", AB_RETENTION_JSON,
                "--archive-dir", out_dir]
         if since == "auto":
             try:

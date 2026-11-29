@@ -161,3 +161,24 @@ python3 tools/online_submit.py build/candidates/v4.5b-6fb30100.agent \
 且我方罚单不劣于基线中位（0.5/场）、进球中位不劣于基线（0.5/场）；ROLLBACK = 任一单场失球 ≥4，或
 ≥2 场「我方罚单 ≥2 且非胜」；其余为 ITERATE。基线 6 场明细见 `docs/kb/reviews/official-baseline-metrics.md`
 与 `official-baseline-metrics.json`（可直接作为 `--ab-baseline` 输入）。
+
+## §11 我方定位球「二点球控制率」基线（v4.5b，53 段重启）
+
+`tools/restart_retention.py`（帧级，无需登录）：对每段我方定位球（goal kick / throw-in /
+corner / free kick），取「我方第一脚触球使 set play 结束（ball_free）」时刻，查 +1.5s 时
+离球最近的是哪一方机器人，作为「二点球控制」代理。
+
+| 场次 | 我方 | 比分 | 重启段 | retention@1.5s | 前向踢占比 | 横向/后向 | 踢球距离中位 |
+|---|---|---|---|---|---|---|---|
+| 890adfc4 | away | 0:1 | 10 | **40.0%** | 90.0% | 0% | 1.42m |
+| 79ed9bb6 | away | 0:3 | 14 | 57.1% | 57.1% | 7.1% | 0.78m |
+| 9f2616b3 | away | 0:2 | 15 | 60.0% | 66.7% | 0% | 0.77m |
+| 3c91cebb | home | 1:0 | 5 | 60.0% | 40.0% | 20% | 1.09m |
+| 1cdb70c3 | home | 2:1 | 9 | 55.6% | 11.1% | 11.1% | 0.52m |
+| **合计** | | | **53** | **54.7%** | | | |
+
+读法：约 45% 的我方重启在 1.5s 时由对手更接近球——即第一脚踢出后二点球被对手拿走；
+输得最惨的 890adfc4 正好是「90% 前向踢 + retention 40%」：落点朝中场、被对手直接顶回。
+→ 上线后（v4.6）用同一脚本重跑，retention 变化作为「定位球首脚是否更安全」的客观指标，
+并已接入 `tools/official_ab_report.py --retention-baseline/--retention-treatment` 自动对比
+（KEEP 期望 retention 不低于基线、越多越好）。基线 JSON：`docs/kb/reviews/official-restart-retention.json`。
