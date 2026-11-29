@@ -1,0 +1,69 @@
+# 比赛日 runbook（官方 SWISS 第 5 轮起）
+
+目标：官方赛结束后 15 分钟内完成「归档 → 判定 → 该上哪版 → 上线/回滚 → 观察下一轮」，
+全程不依赖人工判断；本文件是唯一操作口径。
+
+## 0. 赛前 10 分钟
+```bash
+cd /home/xgx/wpp1/sim-3v3-simple-framework
+git switch ops
+python3 tools/matchday_check.py        # 全绿才继续；FAIL 项按提示修
+```
+必须全 PASS：token 有效、默认代码 v4.6(ver50, sha a40ae045…)、三个候选包 sha 正确、
+watcher 在跑（PID 变化后需重启）、基线/决策文档齐全。
+
+> 赛后管线已用历史场 `9f2616b3` 做过端到端 dry-run：产物 `docs/kb/reviews/round-9f2616b3.md`
+> 含 4 段（eval_candidate / decision_audit / concede classifier / next-version recommendation），
+> 推荐与 SHIP CMD 指向 v4.7b（非污染包 v4.7）。
+
+## 1. 比赛窗口内（watcher 自动）
+watcher 命令（已在跑则跳过）：
+```bash
+nohup setsid python3 -u tools/official_round_watch.py \
+  --minutes 400 --interval 60 \
+  --ab-baseline docs/kb/reviews/official-baseline-metrics.json \
+  --ab-since 2026-11-29T18:30:53Z \
+  --ab-out docs/kb/reviews/official-ab-v46.md \
+  --rollback-agent build/candidates/v4.5b-6fb30100.agent \
+  --rollback-name com.example.lqinternalmatch-v4.5b-rollback \
+  > /tmp/round_watch6.out 2>&1 &
+```
+轮次落地后自动产出：
+- `docs/kb/reviews/round-<uuid8>.md`（eval 指标 + 决策审计 + 丢球分类 + 下一版建议）
+- `docs/kb/reviews/official-ab-v46.md`（AB 判定 KEEP/ITERATE/ROLLBACK）
+- `/tmp/concede-<uuid8>.json`、`/tmp/decision_audit-<uuid8>.json`
+
+## 2. 赛后 15 分钟：按 §1 建议执行（每轮只上一个候选）
+| 判定 | 结论 | 命令 |
+|---|---|---|
+| A 类丢球 ≥1（我方重启被断） | 上 v4.7b | `python3 tools/ship_now.py build/candidates/v47b-spacekick.agent --display-name com.example.lqinternalmatch-v4.7b` |
+| A=0 且 B ≥1（运动战被穿） | 上 v4.11 | `python3 tools/ship_now.py build/candidates/v411-counterpress.agent --display-name com.example.lqinternalmatch-v4.11` |
+| A=B=0 且 AB 判定 KEEP | 保持 v4.6 | 不操作 |
+| AB 判定 ROLLBACK | 回滚 v4.5b | watcher 已自动执行；人工兜底：`python3 tools/ship_now.py build/candidates/v4.5b-6fb30100.agent --display-name com.example.lqinternalmatch-v4.5b-rollback` |
+
+上线后立即验证：
+```bash
+python3 tools/matchday_check.py        # 看「线上默认代码」是否已变为新版本
+```
+并把 watcher 的 treatment 起点切到新上线时刻（重启用 `--ab-since auto`）：
+```bash
+pkill -f "official_round_watch.py --minutes" || true
+sleep 1
+nohup setsid python3 -u tools/official_round_watch.py --minutes 300 --interval 60 \
+  --ab-baseline docs/kb/reviews/official-baseline-metrics.json --ab-since auto \
+  --ab-out docs/kb/reviews/official-ab-next.md \
+  --rollback-agent build/candidates/v4.5b-6fb30100.agent \
+  --rollback-name com.example.lqinternalmatch-v4.5b-rollback \
+  > /tmp/round_watch_next.out 2>&1 &
+```
+
+## 3. 观察与下一轮
+- 新版本上线后 2 场为 treatment 窗口：若我方罚单 ≤1/场且失球 ≤1.5/场 → 保留；单场 ≥2 策略罚单或失球 ≥4 → 回滚。
+- 每场结束 24h 内更新 `docs/kb/online-matches/swiss-log.md` 与 `docs/kb/reviews/trend.md`。
+- rating/rank 每轮记录一次（公开 overview + next-match）。
+
+## 4. 故障处置
+- token 过期（AB 报告出现 401/40009）：`python3 tools/champ_token.py` 刷新。
+- watcher 死：按 §1 重启；已归档场次不会重复处理（`/tmp/.official-seen.json`）。
+- 平台卡单（全部 pending）：不重复发起任何提交，只等；用 `/tmp/round_watch*.out` 观察。
+- **不要**同时 ship 两个版本；每轮最多 1 个候选。

@@ -20,7 +20,7 @@ import sys
 import time
 
 CANDIDATES = {
-    "v4.7": "build/candidates/v47-spacekick.agent",
+    "v4.7b": "build/candidates/v47b-spacekick.agent",
     "v4.11": "build/candidates/v411-counterpress.agent",
 }
 
@@ -70,7 +70,7 @@ def main() -> int:
         print("no conceded goals found; keep current version")
         rec, reason = "KEEP", "no concessions in window"
     elif agg["A"] >= 1:
-        rec, reason = "v4.7", "own-restart (A) concessions=%d -> space-kick first touch" % agg["A"]
+        rec, reason = "v4.7b", "own-restart (A) concessions=%d -> space-kick first touch" % agg["A"]
     elif agg["B"] >= 1:
         rec, reason = "v4.11", "no own-restart losses; transition (B)=%d -> counterpress" % agg["B"]
     else:

@@ -61,8 +61,8 @@ TOTAL conceded=2  A=1 (50%)  B=1 (50%)  C=0 (0%)
 === concede classifier (treatment window) ===
   9f2616b3 side=away goals=2
 TOTAL conceded=2  A=1  B=1  C=0
-RECOMMEND: v4.7  (own-restart (A) concessions=1 -> space-kick first touch)
-SHIP CMD : python3 tools/ship_now.py build/candidates/v47-spacekick.agent --display-name com.example.lqinternalmatch-v4.7
+RECOMMEND: v4.7b  (own-restart (A) concessions=1 -> space-kick first touch)
+SHIP CMD : python3 tools/ship_now.py build/candidates/v47b-spacekick.agent --display-name com.example.lqinternalmatch-v4.7b
 [decide_next_version] -> /tmp/decide-9f2616b3.json
 
 ```
