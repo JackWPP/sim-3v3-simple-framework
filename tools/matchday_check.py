@@ -36,6 +36,10 @@ EXPECTED_PACKAGES = {
     "v4.5b-rollback": ("build/candidates/v4.5b-6fb30100.agent", None,
                        "回滚/控制组", [],
                        ["press:first", "_space_kick_target", "setplay:emergency_kick"]),
+    "v4.13-retain": ("build/candidates/v413-retain.agent", "c9fedbd9",
+                     "远距离推球 retention（依赖 v4.7b 先验证）",
+                     ["attack:retain", "_space_kick_target"],
+                     ["press:first", "setplay:emergency_kick", "setplay:force_kick"]),
 }
 
 REQUIRED_TOOLS = [

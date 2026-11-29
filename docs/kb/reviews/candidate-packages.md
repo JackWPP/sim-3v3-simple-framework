@@ -57,3 +57,19 @@ single mechanism = space-kick only (details: `v47b-clean-spacekick.md` on branch
 - ver52 `com.example.lqinternalmatch-v4.7b-STAGE`（v4.7b clean，sha dd1937ee…，863032B）
 - ver53 `com.example.lqinternalmatch-v4.11-STAGE`（v4.11 counterpress，sha a198fb82…，863779B）
 - 线上默认 ver50 v4.6（a40ae045…）；v4.5b(ver48) 竞技场 19 场 14W2D3L（win_rate 0.7368）可作回滚/控制组参照。
+
+## v4.13 retention-kick (2026-11-30, branch v413, 未上线)
+
+基线 = v4.7b（space-kick）。只改 `_coordinated_kick_plan()` 最后 fallback：
+远距离推球由「朝门方向推进 2.2m」改为候选落点扫描（±90°/步长15°/半径2.2-4.2m，
+前向强制 ≥0.8m；评分 = 1.2×落点离最近对手 + 0.6×通道净空 − 0.45×我方到落点距离；
+力度 3.2-4.6；标签 `attack:retain`）。动机：官方 6 场 193 次触球 retained=0、
+对方三区触球 77.5% 直接出界（见 v413-retention-kick.md）。
+
+- 包 `build/candidates/v413-retain.agent`，863807 B，sha256
+  `c9fedbd9c1a260536b89343c4578883b353249a16e5578999e2ed06c46e2dfb4`
+- 门禁：decision_tests **14/14 PASS**、replay 门禁 **4/4 PASS**、静态三件套 OK
+- 包内容 marker：`attack:retain`+`_space_kick_target`；无 press/emergency/force
+- 上线条件（预注册）：先按决策树验证 v4.7b；若 v4.7b 保留后再评估本包；
+  若 v4.7b 被回滚 → 重建 v4.13-clean（v4.6 基线 + retention 单机制）单独验证。
+- 主指标：己方三区 ≤35%、对方三区触球 ≥20%、retention ≥55%。
