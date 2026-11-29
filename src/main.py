@@ -336,6 +336,49 @@ def _dist_point_to_line(
     return abs(dx * (ay - py) - dy * (ax - px)) / n
 
 
+def _space_kick_target(context: Context, ball) -> tuple[float, float]:
+    """v4.7: 己方三区定位球没有安全队友时,在扇形候选点里选「离对手最远」的落点。
+
+    依据:官方赛 53 段我方重启统计,落点最近对手 <1.5m 时二点球保留率 20%,
+    >=3m 时 75%;前向直踢 36.7%,横/后向 78.3%。因此把「向前 2m 轻推」换成
+    按对手距离评分的空间踢,并保留轻微前向偏好与出界余量。
+    """
+    half_length = context.field.length / 2.0
+    half_w = context.field.width / 2.0
+    margin = SET_PLAY_SPACE_MARGIN_M
+    opps = [o.pose for o in context.opponents.values() if o.pose is not None]
+    best_target = None
+    best_score = -1e9
+    step = max(1, int(SET_PLAY_SPACE_ANGLE_STEP_DEG))
+    for ang_deg in range(-SET_PLAY_SPACE_ANGLE_DEG, SET_PLAY_SPACE_ANGLE_DEG + 1, step):
+        ang = math.radians(ang_deg)
+        for r in SET_PLAY_SPACE_RADII_M:
+            tx = ball.x + math.cos(ang) * r
+            ty = ball.y + math.sin(ang) * r
+            if abs(tx) > half_length - margin or abs(ty) > half_w - margin:
+                continue
+            # 不朝己方门线方向踢(避免乌龙/送角球)
+            if tx < -half_length + 1.2:
+                continue
+            # 沿整条踢球通道采样:只看到终点会挑「终点空旷但中途贴着对手」的
+            # 直线通道(电脑模拟证伪:0 度直塞终点 3.9m 空旷,但 2.5m 处仅 1.1m)。
+            lane_clear = 99.0
+            for frac in (0.4, 0.7, 1.0):
+                sx = ball.x + (tx - ball.x) * frac
+                sy = ball.y + (ty - ball.y) * frac
+                lane_clear = min(lane_clear, min((dist(sx, sy, o.x, o.y) for o in opps), default=99.0))
+            # 轻微前向偏好(进攻方向 +x),但通道对手距离是主项
+            score = min(lane_clear, 6.0) + 0.12 * tx
+            if score > best_score:
+                best_score = score
+                best_target = (tx, ty)
+    if best_target is None:
+        # 全部候选都出界:保守横推
+        return (clamp(ball.x + 1.5, -half_length + margin, half_length - margin),
+                clamp(ball.y * 0.5, -half_w + margin, half_w - margin))
+    return best_target
+
+
 def _set_play_kick_plan(
     context: Context, set_play: SetPlay, ball, taker_id: int | None = None,
     active_ids: set[int] | None = None,
@@ -417,6 +460,17 @@ def _set_play_kick_plan(
                 SET_PLAY_PASS_POWER_BASE + SET_PLAY_PASS_POWER_PER_M * pass_dist,
                 SET_PLAY_PASS_POWER_MIN,
                 SET_PLAY_PASS_POWER_MAX,
+            )
+        elif ball.x < -3.5:
+            # v4.7:己方三区(球门球/后场界外球/间接球)没有安全队友时,
+            # 按「落点离对手最远」找空间,替代向前 2m 轻推(官方赛回放证明
+            # 前向直踢的二点球保留率只有 36.7%,横/后向 78.3%)。
+            target = _space_kick_target(context, ball)
+            power = clamp(
+                SET_PLAY_SPACE_POWER_BASE
+                + SET_PLAY_SPACE_POWER_PER_M * dist(ball.x, ball.y, target[0], target[1]),
+                SET_PLAY_SPACE_POWER_BASE,
+                SET_PLAY_SPACE_POWER_MAX,
             )
         else:
             # v2.8:横向轻推只在球已过半场附近(ball.x > -2)时用。复盘

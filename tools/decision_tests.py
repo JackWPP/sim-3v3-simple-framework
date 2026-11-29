@@ -56,6 +56,7 @@ from src.framework.types import (  # noqa: E402
 )
 from src.main import (  # noqa: E402
     Phase,
+    _set_play_kick_plan,
     _act_opp_set_play,
     _act_our_kickoff,
     _act_our_set_play,
@@ -64,6 +65,7 @@ from src.main import (  # noqa: E402
 from src.player import Player  # noqa: E402
 from src.param import (  # noqa: E402
     SET_PLAY_EMERGENCY_KICK_S,
+    SET_PLAY_SPACE_MIN_OPP_CLEAR_M,
     SET_PLAY_EMERGENCY_REACH_M,
     SET_PLAY_NEAR_BALL_M,
 )
@@ -113,11 +115,15 @@ def make_context(
     now: float = 10.0,
     ball: tuple[float, float] | None = (0.0, 0.0),
     teammates: dict[int, tuple[float, float]] | None = None,
+    opponents: dict[int, tuple[float, float]] | None = None,
     game: GameControlState | None = None,
 ) -> Context:
     tm = {}
     for pid, (x, y) in (teammates or {}).items():
         tm[pid] = RobotState(player_id=pid, pose=Pose2D(x=x, y=y))
+    om = {}
+    for pid, (x, y) in (opponents or {}).items():
+        om[pid] = RobotState(player_id=pid, pose=Pose2D(x=x, y=y))
     return Context(
         now=now,
         dt=1.0 / 30.0,
@@ -126,7 +132,7 @@ def make_context(
         game=game,
         ball=BallState(x=ball[0], y=ball[1]) if ball else None,
         teammates=tm,
-        opponents={},
+        opponents=om,
     )
 
 
@@ -329,6 +335,61 @@ def test_guard_clear_ball_near_goal() -> None:
     assert backend.kicks, "keeper should have started a clear kick"
 
 
+def test_v47_space_kick_avoids_blocked_forward_lane() -> None:
+    """Own-third goal kick, forward lane blocked by opponents -> pick a lane with
+    >= SET_PLAY_SPACE_MIN_OPP_CLEAR_M clearance instead of pushing straight ahead."""
+    ball = (-6.0, -2.0)
+    poses = {1: (-6.0, -2.0)}
+    opps = {
+        4: (-4.6, -2.0),
+        5: (-4.2, -0.9),
+        6: (-4.4, -3.1),
+    }
+    ctx = make_context(
+        now=20.0,
+        ball=ball,
+        teammates=poses,
+        opponents=opps,
+        game=playing_game(set_play=SetPlay.GOAL_KICK, kicking_team=OUR_TEAM),
+    )
+    angle, power = _set_play_kick_plan(
+        ctx, SetPlay.GOAL_KICK, SimpleNamespace(x=ball[0], y=ball[1]), taker_id=1, active_ids={1, 2, 3}
+    )
+    def lane_clearance(deg: float) -> float:
+        worst_local = math.inf
+        for r in (2.5, 3.0, 4.0):
+            px = ball[0] + math.cos(math.radians(deg)) * r
+            py = ball[1] + math.sin(math.radians(deg)) * r
+            if abs(px) > 6.9 or abs(py) > 4.4:
+                continue
+            for ox, oy in opps.values():
+                worst_local = min(worst_local, math.hypot(px - ox, py - oy))
+        return worst_local
+
+    chosen = lane_clearance(math.degrees(angle))
+    straight = lane_clearance(0.0)  # old "push forward" direction
+    assert chosen >= straight + 0.5, f"chosen lane {chosen:.2f} not safer than straight {straight:.2f}"
+    assert chosen >= 1.5, f"lane clearance {chosen:.2f} still too tight"
+    assert power >= 3.0
+
+
+def test_v47_space_kick_not_into_own_goal() -> None:
+    """Even with blockers all around, the first kick must never head at our own goal."""
+    ball = (-6.6, 0.4)
+    ctx = make_context(
+        now=21.0,
+        ball=ball,
+        teammates={1: (-6.6, 0.4)},
+        opponents={4: (-5.2, 0.0), 5: (-5.4, 1.2), 6: (-5.0, -1.0)},
+        game=playing_game(set_play=SetPlay.THROW_IN, kicking_team=OUR_TEAM),
+    )
+    angle, _ = _set_play_kick_plan(
+        ctx, SetPlay.THROW_IN, SimpleNamespace(x=ball[0], y=ball[1]), taker_id=1, active_ids={1, 2, 3}
+    )
+    tx = ball[0] + math.cos(angle) * 3.0
+    assert tx >= -6.9, f"kick target x={tx:.2f} points at/behind our goal line"
+
+
 def main() -> int:
     tests = [
         test_guard_line_recover,
@@ -339,6 +400,8 @@ def main() -> int:
         test_stopped_phase_is_really_still,
         test_our_kickoff_passes_to_receiver,
         test_guard_clear_ball_near_goal,
+        test_v47_space_kick_avoids_blocked_forward_lane,
+        test_v47_space_kick_not_into_own_goal,
     ]
     failed = 0
     for fn in tests:

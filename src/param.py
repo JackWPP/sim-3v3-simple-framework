@@ -216,6 +216,21 @@ SET_PLAY_PASS_POWER_MAX = 4.5
 SET_PLAY_PASS_GOAL_LINE_GAP_M = 2.0
 SET_PLAY_PASS_OFFLINE_M = 1.0
 SET_PLAY_LATERAL_POWER = 3.2
+
+# --- v4.7: 己方三区定位球第一脚「找空间」 ---
+# 官方赛回放(53 段我方重启)统计:落点最近对手 <1.5m 时二点球保留率 20%,
+# >=3.0m 时 75%;前向直踢保留率 36.7%,横/后向 78.3%。因此没有安全队友可
+# 传时,不再「向前 2m 轻推」,改为在扇形候选点上选「离对手最远、略偏前、
+# 不出界」的落点。
+SET_PLAY_SPACE_MARGIN_M = 1.0        # 落点离边线/门线的最小余量
+SET_PLAY_SPACE_MIN_OPP_CLEAR_M = 2.4 # 期望落点最近对手 >= 该值(达不到就取最优)
+SET_PLAY_SPACE_RADII_M = (2.5, 4.0, 5.5)
+SET_PLAY_SPACE_ANGLE_DEG = 100       # 相对 +x 方向的扇形半角
+SET_PLAY_SPACE_ANGLE_STEP_DEG = 20
+SET_PLAY_SPACE_POWER_BASE = 3.2
+SET_PLAY_SPACE_POWER_PER_M = 0.45
+SET_PLAY_SPACE_POWER_MAX = 6.0
+
 # v2.14:定位球第一脚落点距最近对手至少该值(m),避免传到被对手站住的中场
 # (analyst 第 7 场复盘:界外球/门球第一脚多次直接送给对手形成远射)。
 SET_PLAY_PASS_OPP_CLEAR_M = 2.4  # v4.6: 1.6->2.4, 第一脚不得传到对手 2.4m 内(官方赛 3 球被中场拦截)

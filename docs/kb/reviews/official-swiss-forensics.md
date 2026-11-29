@@ -182,3 +182,36 @@ corner / free kick），取「我方第一脚触球使 set play 结束（ball_fr
 → 上线后（v4.6）用同一脚本重跑，retention 变化作为「定位球首脚是否更安全」的客观指标，
 并已接入 `tools/official_ab_report.py --retention-baseline/--retention-treatment` 自动对比
 （KEEP 期望 retention 不低于基线、越多越好）。基线 JSON：`docs/kb/reviews/official-restart-retention.json`。
+
+## §12 v4.7 候选（未上线）：己方三区定位球「找空间」第一脚
+
+**数据依据**（§11 的 53 段我方重启，按落点对手距离切分二点球保留率）：
+
+| 落点最近对手 | 保留率 | 说明 |
+|---|---|---|
+| < 1.5 m | **20.0%** (3/15) | 第一脚直接传到对手脚下 |
+| ≥ 3.0 m | **75.0%** (9/12) | 到空当 |
+| 前向直踢 | **36.7%** (11/30) | 朝中场顶，被对手顶回 |
+| 横向/后向 | **78.3%** (18/23) | 短传/侧向更安全 |
+
+**改动**（仅 `src/main.py` + `src/param.py`，基线 v4.6）：
+- 新增 `_space_kick_target()`：己方三区（`ball.x < -3.5`）定位球没有安全队友可传时，
+  在「相对进攻方向 ±100°、半径 2.5/4.0/5.5m」的候选点里选落点；评分 =
+  沿整条踢球通道（40%/70%/100% 采样）的最近对手距离 + 0.12×前向坐标；
+  通道打分是因为「只算终点」会挑中「终点空旷但中途 1.1m 贴着对手」的直塞线。
+- 新增参数：`SET_PLAY_SPACE_MARGIN_M=1.0`、`SET_PLAY_SPACE_MIN_OPP_CLEAR_M=2.4`、
+  `SET_PLAY_SPACE_RADII_M=(2.5,4.0,5.5)`、`SET_PLAY_SPACE_ANGLE_DEG=100`、
+  `SET_PLAY_SPACE_ANGLE_STEP_DEG=20`、`SET_PLAY_SPACE_POWER_BASE=3.2`、
+  `SET_PLAY_SPACE_POWER_PER_M=0.45`、`SET_PLAY_SPACE_POWER_MAX=6.0`。
+- 力度按落点距离插值（3.2→6.0），不再固定「向前 2m 轻推」。
+
+**验证**：
+- `tools/decision_tests.py` 新增 2 项（10/10 PASS）：①前向通道被三名对手封住时，
+  选中通道的净空必须比直塞方向好 ≥0.5m 且 ≥1.5m；②任何情况下落点不得指向己方门线。
+- 回放门禁（4 场官方 SWISS 回放、`--our-side` 正确映射）正在跑；
+- 构建候选 `build/candidates/v47-spacekick.agent`，863658B，sha256
+  `69080d4aac76e90bf52ae8fbe0a67dd5ec6d27bbc82685a229733104ee1dad2d`（未上线）。
+
+**上线门槛（预注册）**：先 ship v4.6，跑 1–2 场官方赛；若 `restart_retention` 的
+retention@1.5s 仍 ≤ 55%（基线 54.7%），或 v4.6 仍出现「定位球第一脚被断」导致失球，
+再 ship v4.7；否则保持 v4.6 不引入额外变量。
