@@ -110,7 +110,7 @@ def main() -> int:
     for r in treat:
         uid = (r.get("uuid") or "")[:8]
         frames = r.get("frames") or 0
-        np_ = r.get("no_press_frames") or 0
+        np_ = r.get("our_third_no_press_frames") or r.get("no_press_frames") or 0
         pct = round(100.0 * np_ / frames, 1) if frames else 0
         lines.append(
             f"| {uid} | {r.get('ours')} | {dates.get(r.get('uuid'),'?')[:16]} | {r.get('gf')}:{r.get('ga')} | "

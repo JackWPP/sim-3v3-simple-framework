@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import os
 import subprocess
 import sys
@@ -122,7 +123,35 @@ def _run_ab(out_dir: str, baseline: str, since: str, out_md: str, retention_base
         print(f"  [ab] skipped: {exc}", file=sys.stderr)
 
 
-def once(out_dir: str, log: str, ab_baseline: str = "", ab_since: str = "", ab_out: str = "") -> int:
+def _latest_verdict(ab_out: str) -> str:
+    """Read the newest verdict line (## 判定: **X**) from the AB markdown."""
+    try:
+        text = open(ab_out).read()
+    except OSError:
+        return ""
+    matches = re.findall(r"## 判定: \*\*(\w+)\*\*", text)
+    return matches[-1] if matches else ""
+
+
+def apply_rollback(rollback_agent: str, rollback_name: str) -> bool:
+    """Refresh champion token (CDP) and upload the rollback package as default."""
+    token = subprocess.run([sys.executable, "tools/champ_token.py"], capture_output=True, text=True)
+    if token.returncode != 0 or "saved" not in (token.stdout + token.stderr):
+        print("  [rollback] token refresh failed, skip: " + (token.stderr or token.stdout)[-160:])
+        return False
+    up = subprocess.run(
+        [sys.executable, "tools/online_submit.py", rollback_agent, "--display-name", rollback_name],
+        capture_output=True, text=True,
+    )
+    ok = up.returncode == 0 and "is_default" in up.stdout
+    print(f"  [rollback] {'uploaded' if ok else 'FAILED'} {rollback_agent} -> {rollback_name}")
+    if not ok:
+        print("  [rollback] " + (up.stderr or up.stdout)[-300:])
+    return ok
+
+
+def once(out_dir: str, log: str, ab_baseline: str = "", ab_since: str = "", ab_out: str = "",
+         rollback_agent: str = "", rollback_name: str = "") -> int:
     seen = load_seen()
     url = f"{API}/matches?player_id={PLAYER_ID}&source=OFFICIAL&page_size=50&ordering=-created_at"
     items = (get_json(url).get("data") or {}).get("list") or []
@@ -137,6 +166,11 @@ def once(out_dir: str, log: str, ab_baseline: str = "", ab_since: str = "", ab_o
         print(line)
         if archive(uuid, out_dir) and ab_baseline:
             _run_ab(out_dir, ab_baseline, ab_since, ab_out)
+            if rollback_agent:
+                verdict = _latest_verdict(ab_out)
+                print("  [ab] verdict=" + (verdict or "?"))
+                if verdict == "ROLLBACK":
+                    apply_rollback(rollback_agent, rollback_name or "rollback")
         with open(log, "a") as f:
             f.write("- " + line + "\n")
         seen.append(uuid)
@@ -156,15 +190,17 @@ def main() -> int:
     ap.add_argument("--ab-baseline", default="", help="official_metrics JSON of the baseline era")
     ap.add_argument("--ab-since", default="", help="ISO time when the treatment version started")
     ap.add_argument("--ab-out", default="", help="markdown file to append the A/B report to")
+    ap.add_argument("--rollback-agent", default="", help="package to auto-upload when verdict=ROLLBACK")
+    ap.add_argument("--rollback-name", default="com.example.lqinternalmatch-rollback", help="display name for rollback upload")
     a = ap.parse_args()
-    once(a.out_dir, a.log, a.ab_baseline, a.ab_since, a.ab_out)
+    once(a.out_dir, a.log, a.ab_baseline, a.ab_since, a.ab_out, a.rollback_agent, a.rollback_name)
     if a.once or a.minutes <= 0:
         return 0
     end = time.time() + a.minutes * 60
     while time.time() < end:
         time.sleep(a.interval)
         try:
-            once(a.out_dir, a.log, a.ab_baseline, a.ab_since, a.ab_out)
+            once(a.out_dir, a.log, a.ab_baseline, a.ab_since, a.ab_out, a.rollback_agent, a.rollback_name)
         except Exception as exc:  # noqa: BLE001
             print(f"[watch] error: {exc}", file=sys.stderr)
     return 0
