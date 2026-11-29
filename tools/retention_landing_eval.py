@@ -58,6 +58,7 @@ MATCHES = [
 HALF_L, HALF_W = 7.0, 4.5
 MARGIN = 0.8
 RECEIVER_DELAY = 1.2
+STRICT_HORIZONS = (1.2, 2.0)
 
 
 def clamp(v, lo, hi):
@@ -208,13 +209,42 @@ def evaluate(uuid: str, our_side: str, matches_dir: Path) -> dict:
                "d46": (nearest_dist(t46, recv), nearest_dist(t46, opps_l)),
                "d418": (nearest_dist(t418, recv), nearest_dist(t418, opps_l)),
                "target46": t46, "target418": t418}
+        # strict: our robot must be closer at every horizon (1.2s / 2.0s)
+        strict = {}
+        for variant, target in (("d46", t46), ("d418", t418)):
+            ok = True
+            for hz in STRICT_HORIZONS:
+                fh = frame_at(fb, times, t + hz)
+                ours_h = [(sign * x, sign * y) for x, y in robots_xy(fh, our_side)]
+                opps_h = [(sign * x, sign * y) for x, y in robots_xy(fh, "away" if our_side == "home" else "home")]
+                kfh = None
+                for r in fh.get("robots") or []:
+                    if r.get("name") == rid:
+                        pp = r.get("basePosition") or []
+                        if len(pp) >= 2:
+                            kfh = (sign * float(pp[0]), sign * float(pp[1]))
+                recv_h = [p for p in ours_h if kfh is None or math.hypot(p[0] - kfh[0], p[1] - kfh[1]) > 0.3]
+                du, do = nearest_dist(target, recv_h), nearest_dist(target, opps_h)
+                if not (du is not None and do is not None and du < do):
+                    ok = False
+                    break
+            strict[variant] = ok
+        row["strict46"] = strict["d46"]
+        row["strict418"] = strict["d418"]
         rows.append(row)
     n = len(rows)
     def agg(key):
         win = sum(1 for r in rows if r[key][0] is not None and r[key][1] is not None and r[key][0] < r[key][1])
         our = [r[key][0] for r in rows if r[key][0] is not None]
         opp = [r[key][1] for r in rows if r[key][1] is not None]
+        strict_win = None
+        if key == "d46":
+            strict_win = sum(1 for r in rows if r.get("strict46"))
+        elif key == "d418":
+            strict_win = sum(1 for r in rows if r.get("strict418"))
         return {"n": n, "winnable": win, "winnable_pct": round(100.0 * win / n, 1) if n else None,
+                "strict_winnable": strict_win,
+                "strict_pct": round(100.0 * strict_win / n, 1) if (n and strict_win is not None) else None,
                 "our_med": round(statistics.median(our), 2) if our else None,
                 "opp_med": round(statistics.median(opp), 2) if opp else None}
     return {"uuid": uuid, "our_side": our_side, "n": n, "v46": agg("d46"), "v418": agg("d418"), "rows": rows}
