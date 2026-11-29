@@ -93,3 +93,12 @@ single mechanism = space-kick only (details: `v47b-clean-spacekick.md` on branch
 - 行动：射门距离阈值统一按 **3.0–3.5m** 设计——v5.0-final2 Z1 由 6.5→3.5，v4.8 `FRONT_SHOOT_RANGE_M` 5.5→3.5；
   3.5–7m 处理为「推进/传球」，射门只留给门前/box 内；box 内射门要保证按时出脚（终结稳定性）。
 - 该修订纳入下一轮候选重建（不单独上线，避免与 v4.11 反抢同时引入）。
+
+## 8. v4.17-clean（受控踢球）：登记（round 60）
+- 包 `build/candidates/v417-clean-attack.agent`，862271B，sha256 `4b1bd3cea91c0e4b4476db36aca4ffcd160e6107c85e87473a9149e607c68918`；
+  分支 `v416` commit `58be98e`（基线 = shipped v4.6 `6f6a421`）。
+- 证据：shot-quality（≥3m 11 次射门 0 命中，中位 7.64m）、out-cost（lost 33%，自身三区出界 29% 威胁）、
+  kick-power（power≥6.5 滚 7–10m）；改动 = 5 个踢球参数 + 己方三区解围改朝前场边线（单机制）。
+- 验证：`tools/kick_plan_tests.py` 5/5、check_names/static_check 全绿、4 场官方回放 replay 门禁 4/4 PASS。
+- **队列位置：v4.11 之后、v4.13 之前**；主指标 `lost_per_touch`<25%、射门距离中位≤4m、≥7m 射门<20%。
+- 文档 `docs/kb/reviews/v417-clean-attack.md`；平台预置（非默认）见 §4 表。
