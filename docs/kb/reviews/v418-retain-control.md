@@ -36,3 +36,7 @@ git switch v416   # commit 见下: v4.17 受控踢球 + retention 落点
 python3 tools/kick_plan_tests.py          # 7/7
 python3 tools/replay_playcheck.py <uuid> --matches-dir /tmp/official --our-side away
 ```
+
+## 严格口径（多时域验证）
+把 winnable 改成「t+1.2s 与 t+2.0s 两个时域上我方都更近」后（排除单帧假阳性）：
+**v4.6 22.2%（34/153）→ v4.18 36.6%（56/153），+14.4pp** —— 结论对口径不敏感，机制有效。
