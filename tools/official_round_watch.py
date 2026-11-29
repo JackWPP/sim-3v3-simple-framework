@@ -96,6 +96,13 @@ def _run_ab(out_dir: str, baseline: str, since: str, out_md: str) -> None:
         cmd = [sys.executable, "tools/official_ab_report.py",
                "--baseline", baseline, "--treatment", AB_METRICS_JSON,
                "--archive-dir", out_dir]
+        if since == "auto":
+            try:
+                st = json.load(open("/tmp/.ship-state.json"))
+                since = st.get("shipped_at") or ""
+                print(f"  [ab] using ship time {since} from /tmp/.ship-state.json")
+            except Exception:  # noqa: BLE001
+                since = ""
         if since:
             cmd += ["--since", since]
         if out_md:

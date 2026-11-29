@@ -152,6 +152,17 @@ def main() -> int:
                 log(f"verify failed: {exc}")
             if r.returncode != 0:
                 return 1
+            try:
+                import datetime as _dt, json as _json, hashlib as _hl
+                _sha = _hl.sha256(open(a.agent, "rb").read()).hexdigest()
+                _json.dump(
+                    {"agent": a.agent, "sha256": _sha, "display_name": a.display_name,
+                     "shipped_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
+                    open("/tmp/.ship-state.json", "w"),
+                )
+                log("ship-state written -> /tmp/.ship-state.json")
+            except Exception as exc:  # noqa: BLE001
+                log(f"ship-state failed: {exc}")
             if a.watch_matches_minutes > 0 and a.rollback_agent:
                 return watch_and_maybe_rollback(tok, a)
             return 0

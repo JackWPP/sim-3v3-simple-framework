@@ -151,7 +151,7 @@ python3 tools/online_submit.py build/candidates/v4.5b-6fb30100.agent \
 1. `autoship.py`（已后台常驻）：等到 token 即上传 v4.6（`build/v46-final.agent`，sha `a40ae045…`）、
    设为默认、并启用回滚看门狗（2 场「我方罚单≥2 且非胜」或单场失球≥4 → 自动回滚 v4.5b）。
 2. `official_round_watch.py --out-dir /tmp/official --ab-baseline docs/kb/reviews/official-baseline-metrics.json \
-   --ab-since <ship-time> --ab-out docs/kb/reviews/official-ab-report.md`
+   --ab-since auto --ab-out docs/kb/reviews/official-ab-report.md`
    —— 新 FINISHED 官方场次自动下载回放，随即跑 `official_metrics.py` + `official_ab_report.py`，
    把「判定: KEEP/ITERATE/ROLLBACK/WAIT」一行打到日志。
 3. 人（或下一轮 goal round）读 `official-ab-report.md` 决定下一步：KEEP 继续观察；ITERATE 只改一处；
