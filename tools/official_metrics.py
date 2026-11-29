@@ -82,6 +82,7 @@ def metrics(detail: dict, manifest: dict, base_dir: str) -> dict:
     keeper_gaps = []
     no_press_frames = 0
     frames = 0
+    own3 = mid3 = opp3 = 0
     keeper_behind_frames = 0
     keeper_strict_behind = 0
     for fr in load_frames(manifest, base_dir):
@@ -89,6 +90,14 @@ def metrics(detail: dict, manifest: dict, base_dir: str) -> dict:
         ball = (fr.get("ball") or {}).get("position")
         robots = fr.get("robots") or []
         ours_r = [(r.get("playerNumber"), r.get("basePosition")) for r in robots if r.get("side") == ours]
+        if ball:
+            bx = ball[0] if our_home else -ball[0]
+            if bx > 7.0 / 3.0:
+                opp3 += 1
+            elif bx < -7.0 / 3.0:
+                own3 += 1
+            else:
+                mid3 += 1
         if not ball or len(ours_r) < 3:
             continue
         keeper = min(ours_r, key=lambda t: math.hypot(t[1][0] - our_goal_x, t[1][1]))
@@ -128,6 +137,9 @@ def metrics(detail: dict, manifest: dict, base_dir: str) -> dict:
         # alias kept for official_ab_report.py 的历史字段名
         "nearest_goal_robot_median_ball_gap_m": round(statistics.median(keeper_gaps), 2) if keeper_gaps else None,
         "our_third_no_press_frames": no_press_frames,
+        "ball_own_third_pct": round(100.0 * own3 / frames, 1) if frames else None,
+        "ball_mid_third_pct": round(100.0 * mid3 / frames, 1) if frames else None,
+        "ball_opp_third_pct": round(100.0 * opp3 / frames, 1) if frames else None,
     }
 
 
@@ -160,7 +172,8 @@ def main() -> int:
         print(f"{row['uuid'][:8]} {row['ours']:>4} {row['gf']}:{row['ga']} {row['result']} "
               f"pen_our={sum(row['our_penalties'].values())} pen_opp={row['opp_penalties']} "
               f"keeper_depth={row['nearest_goal_robot_max_depth_m']} behind={row['nearest_goal_robot_at_line_frames']} "
-              f"median_gap={row['keeper_median_ball_gap']} no_press={row['our_third_no_press_frames']}/{row['frames']}")
+              f"median_gap={row['keeper_median_ball_gap']} no_press={row['our_third_no_press_frames']}/{row['frames']} "
+              f"territory(own/mid/opp)={row.get('ball_own_third_pct')}/{row.get('ball_mid_third_pct')}/{row.get('ball_opp_third_pct')}")
     if a.json:
         json.dump(rows, open(a.json, "w"), ensure_ascii=False, indent=1)
         print(f"[official_metrics] -> {a.json}")

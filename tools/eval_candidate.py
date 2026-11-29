@@ -136,6 +136,8 @@ def summarize(idx: dict, uuid: str) -> dict:
         "opp_penalties": pen_total(mt.get("opp_penalties")),
         "keeper_behind_frames": mt.get("nearest_goal_robot_behind_line_frames"),
         "keeper_line_frames": mt.get("nearest_goal_robot_at_line_frames"),
+        "ball_own_third_pct": mt.get("ball_own_third_pct"),
+        "ball_opp_third_pct": mt.get("ball_opp_third_pct"),
         "kick_hit_pct": 100.0 * matched / sessions if sessions else None,
         "kick_sessions": sessions,
         "retention_pct": rt.get("retention_1_5s_pct"),
@@ -229,6 +231,11 @@ def main() -> None:
     ot = t["touch"].get("opp_third_pct")
     o_ok = ob is None or ot is None or ot >= ob - 1.0
     add("对方三区触球占比 %", ob, ot, o_ok, "领土指标；top 基准 34–62%，我们 21%")
+
+    bb = bmed("metrics", "ball_own_third_pct")
+    bt = t["metrics"].get("ball_own_third_pct")
+    b_ok = bb is None or bt is None or bt <= bb - 5.0
+    add("球在己方三区时间 %（越低越好）", bb, bt, b_ok, "≤ baseline−5pp；top 基准 15–27%，我们 40%")
 
     rb = baseline["retention_pct"]
     rt = t["retention_pct"]

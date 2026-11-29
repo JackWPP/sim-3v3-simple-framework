@@ -1,6 +1,8 @@
 [
  {
   "uuid": "1cdb70c3-b8f1-4377-a013-54d7abab1976",
+  "created_at": "2026-11-29T12:42:41Z",
+  "finished_at": "2026-11-29T14:40:37Z",
   "ours": "home",
   "gf": 2,
   "ga": 1,
@@ -17,10 +19,16 @@
   "nearest_goal_robot_at_line_frames": 26,
   "nearest_goal_robot_behind_line_frames": 12,
   "keeper_median_ball_gap": 6.64,
-  "our_third_no_press_frames": 393
+  "nearest_goal_robot_median_ball_gap_m": 6.64,
+  "our_third_no_press_frames": 393,
+  "ball_own_third_pct": 19.3,
+  "ball_mid_third_pct": 39.1,
+  "ball_opp_third_pct": 41.6
  },
  {
   "uuid": "3c91cebb-3f73-4def-95cc-0783bf1cdcb6",
+  "created_at": "2026-11-22T14:56:24Z",
+  "finished_at": "2026-11-22T15:08:30Z",
   "ours": "home",
   "gf": 1,
   "ga": 0,
@@ -39,10 +47,16 @@
   "nearest_goal_robot_at_line_frames": 65,
   "nearest_goal_robot_behind_line_frames": 50,
   "keeper_median_ball_gap": 7.13,
-  "our_third_no_press_frames": 319
+  "nearest_goal_robot_median_ball_gap_m": 7.13,
+  "our_third_no_press_frames": 319,
+  "ball_own_third_pct": 27.0,
+  "ball_mid_third_pct": 48.4,
+  "ball_opp_third_pct": 24.6
  },
  {
   "uuid": "79ed9bb6-7c3d-41a6-bd0e-4b7b496bae9d",
+  "created_at": "2026-11-29T08:44:29Z",
+  "finished_at": "2026-11-29T10:28:56Z",
   "ours": "away",
   "gf": 0,
   "ga": 3,
@@ -59,10 +73,16 @@
   "nearest_goal_robot_at_line_frames": 130,
   "nearest_goal_robot_behind_line_frames": 114,
   "keeper_median_ball_gap": 6.43,
-  "our_third_no_press_frames": 118
+  "nearest_goal_robot_median_ball_gap_m": 6.43,
+  "our_third_no_press_frames": 118,
+  "ball_own_third_pct": 32.1,
+  "ball_mid_third_pct": 40.1,
+  "ball_opp_third_pct": 27.7
  },
  {
   "uuid": "890adfc4-92d1-4055-a251-d664a847ba48",
+  "created_at": "2026-11-29T03:25:38Z",
+  "finished_at": "2026-11-29T08:30:04Z",
   "ours": "away",
   "gf": 0,
   "ga": 1,
@@ -82,10 +102,16 @@
   "nearest_goal_robot_at_line_frames": 58,
   "nearest_goal_robot_behind_line_frames": 12,
   "keeper_median_ball_gap": 5.35,
-  "our_third_no_press_frames": 962
+  "nearest_goal_robot_median_ball_gap_m": 5.35,
+  "our_third_no_press_frames": 962,
+  "ball_own_third_pct": 49.3,
+  "ball_mid_third_pct": 30.8,
+  "ball_opp_third_pct": 19.9
  },
  {
   "uuid": "9f2616b3-2e6c-4fe5-9c82-211bf6f6c10b",
+  "created_at": "2026-11-29T10:42:45Z",
+  "finished_at": "2026-11-29T12:41:05Z",
   "ours": "away",
   "gf": 0,
   "ga": 2,
@@ -105,10 +131,16 @@
   "nearest_goal_robot_at_line_frames": 126,
   "nearest_goal_robot_behind_line_frames": 62,
   "keeper_median_ball_gap": 4.7,
-  "our_third_no_press_frames": 664
+  "nearest_goal_robot_median_ball_gap_m": 4.7,
+  "our_third_no_press_frames": 664,
+  "ball_own_third_pct": 59.1,
+  "ball_mid_third_pct": 24.7,
+  "ball_opp_third_pct": 16.2
  },
  {
   "uuid": "c19234dd-6bd4-4441-996c-2718dd1466cf",
+  "created_at": "2026-11-18T16:25:07Z",
+  "finished_at": "2026-11-18T16:36:20Z",
   "ours": "home",
   "gf": 1,
   "ga": 10,
@@ -121,6 +153,10 @@
   "nearest_goal_robot_at_line_frames": 0,
   "nearest_goal_robot_behind_line_frames": 0,
   "keeper_median_ball_gap": 3.26,
-  "our_third_no_press_frames": 167
+  "nearest_goal_robot_median_ball_gap_m": 3.26,
+  "our_third_no_press_frames": 167,
+  "ball_own_third_pct": 56.2,
+  "ball_mid_third_pct": 38.9,
+  "ball_opp_third_pct": 4.9
  }
 ]

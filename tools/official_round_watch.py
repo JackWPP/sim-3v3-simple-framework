@@ -18,6 +18,7 @@ import json
 import re
 import os
 import subprocess
+import pathlib
 import sys
 import time
 import urllib.request
@@ -150,6 +151,38 @@ def apply_rollback(rollback_agent: str, rollback_name: str) -> bool:
     return ok
 
 
+
+def _run_review(uuid: str, out_dir: str, since: str = "") -> str:
+    """Run eval_candidate + decision_audit for a new match; return a markdown path."""
+    import datetime as _dt
+    short = uuid[:8]
+    md_path = f"docs/kb/reviews/round-{short}.md"
+    parts = [f"# 官方轮次复盘 {short}", f"uuid: {uuid}", ""]
+    try:
+        cmd = [sys.executable, "tools/eval_candidate.py", "--uuid", uuid]
+        if since:
+            cmd += ["--since", since]
+        r = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=420)
+        parts.append("## eval_candidate\n\n```\n" + (r.stdout or "")[-8000:] + "\n```")
+        if r.returncode != 0:
+            parts.append("(eval_candidate rc=%d stderr=%s)" % (r.returncode, (r.stderr or "")[-1500:]))
+    except Exception as exc:  # noqa: BLE001
+        parts.append("eval_candidate failed: %s" % exc)
+    try:
+        r = subprocess.run([sys.executable, "tools/decision_audit.py", "--dir", out_dir,
+                            "--team-name", "Robot妙妙屋", "--json", f"/tmp/decision_audit-{short}.json"],
+                           check=False, capture_output=True, text=True, timeout=420)
+        parts.append("## decision_audit\n\n```\n" + (r.stdout or "")[-8000:] + "\n```")
+    except Exception as exc:  # noqa: BLE001
+        parts.append("decision_audit failed: %s" % exc)
+    try:
+        pathlib.Path("docs/kb/reviews").mkdir(parents=True, exist_ok=True)
+        pathlib.Path(md_path).write_text("\n".join(parts) + "\n")
+        print(f"  [review] -> {md_path}")
+    except Exception as exc:  # noqa: BLE001
+        print(f"  [review] write failed: {exc}")
+    return md_path
+
 def once(out_dir: str, log: str, ab_baseline: str = "", ab_since: str = "", ab_out: str = "",
          rollback_agent: str = "", rollback_name: str = "") -> int:
     seen = load_seen()
@@ -166,6 +199,7 @@ def once(out_dir: str, log: str, ab_baseline: str = "", ab_since: str = "", ab_o
         print(line)
         if archive(uuid, out_dir) and ab_baseline:
             _run_ab(out_dir, ab_baseline, ab_since, ab_out)
+            _run_review(uuid, out_dir, ab_since)
             if rollback_agent:
                 verdict = _latest_verdict(ab_out)
                 print("  [ab] verdict=" + (verdict or "?"))
