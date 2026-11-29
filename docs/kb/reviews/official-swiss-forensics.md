@@ -235,3 +235,12 @@ retention@1.5s 仍 ≤ 55%（基线 54.7%），或 v4.6 仍出现「定位球第
 但 `result.finished_at=11-30T03:1xZ` 在 ship 之后。`official_ab_report.py` 的 treatment 过滤已改为
 「`finished_at` 优先、`created_at` 兜底」，`official_metrics.py` 行内新增 `finished_at`。
 已用归档回归验证：since=14:00Z → 1cdb70c3 计入（我方 0 罚单/对方 9 罚单/越线 12 帧）；since=18:30Z → 0 场 WAIT。
+
+## §14 备用版本 v5.0-final2 的官方回放门禁（2026-11-30 02:55）
+
+- 分支 `v5`（HEAD `c337abc`，即已上传 version 49 的 v5.0 机制集）在 4 场官方 SWISS 回放上
+  用 `tools/replay_playcheck.py --our-side` 逐帧重放：**4/4 PASS、0 异常**
+  （890adfc4 away 6212 帧 / 79ed9bb6 away 6721 帧 / 9f2616b3 away 6897 帧 / 1cdb70c3 home 6632 帧）。
+- 结论：v5.0-final2 在官方赛对手与场景下不会因异常冻结；作为「v4.6/v4.7 都未通过验收」时的
+  第三级备选（version 49 已在平台，`is_default=false`）。正式切换仍需 ≥2 场 A/B 证据，
+  当前官方每轮间隔数小时，SWISS 结束前不轻易跳大版本。
