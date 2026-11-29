@@ -131,3 +131,6 @@ single mechanism = space-kick only (details: `v47b-clean-spacekick.md` on branch
 ## §12 离线基线总表
 - 三候选的离线证据、上线判据、回滚条件已统一登记：`docs/kb/reviews/candidate-offline-baselines.md`。
 - v4.18 判据新增「strict 落点评估不劣于基线」；v4.11/v4.7b 判据同步 written down，比赛恢复后按表执行。
+
+## §13 离线收敛页
+- 比赛恢复后 5 分钟决策用：`docs/kb/reviews/offline-convergence.md`（线上状态/判据/证据/7 步动作）。
