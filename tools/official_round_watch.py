@@ -207,8 +207,28 @@ def _run_review(uuid: str, out_dir: str, since: str = "") -> str:
         print(f"  [review] write failed: {exc}")
     return md_path
 
+SCOUT_STAMP = "/tmp/.scout-last"
+
+
+def _maybe_scout() -> None:
+    """Scout the next opponent once per opponent match (dedup in auto_scout_next)."""
+    try:
+        stamp = pathlib.Path(SCOUT_STAMP)
+        if stamp.exists() and time.time() - stamp.stat().st_mtime < 3600:
+            return
+        stamp.touch()
+        r = subprocess.run([sys.executable, "tools/auto_scout_next.py"],
+                           capture_output=True, text=True, timeout=1900)
+        for ln in (r.stdout or "").splitlines():
+            if ln.startswith("[scout]") or ln.startswith("already") or ln.startswith("no next"):
+                print("  " + ln)
+    except Exception as exc:  # noqa: BLE001
+        print(f"  [scout] skipped: {exc}", file=sys.stderr)
+
+
 def once(out_dir: str, log: str, ab_baseline: str = "", ab_since: str = "", ab_out: str = "",
          rollback_agent: str = "", rollback_name: str = "") -> int:
+    _maybe_scout()
     seen = load_seen()
     url = f"{API}/matches?player_id={PLAYER_ID}&source=OFFICIAL&page_size=50&ordering=-created_at"
     items = (get_json(url).get("data") or {}).get("list") or []

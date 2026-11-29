@@ -79,3 +79,12 @@ nohup setsid python3 -u tools/official_round_watch.py --minutes 300 --interval 6
 - watcher 死：按 §1 重启；已归档场次不会重复处理（`/tmp/.official-seen.json`）。
 - 平台卡单（全部 pending）：不重复发起任何提交，只等；用 `/tmp/round_watch*.out` 观察。
 - **不要**同时 ship 两个版本；每轮最多 1 个候选。
+
+## 6. 自动对手侦察（round 54 起，watcher 内置）
+
+watcher 每轮会调用 `tools/auto_scout_next.py`（每小时节流一次）：
+- 读 `/seasons/s2/teams/me/next-match`；
+- 若对手（或其 match uuid）与上次不同，自动下载对手近 4 场官方回放并生成
+  `docs/kb/reviews/scout-<对手名>.md`（比分/触球/罚单/重启类型/goal timeline/建议）；
+- 状态在 `/tmp/.scout-state.json`；已侦察过的同一场不会重复下载；
+- 手动试跑：`python3 tools/auto_scout_next.py --check` 只打印决策不下载。
