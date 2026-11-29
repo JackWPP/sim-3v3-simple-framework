@@ -43,3 +43,12 @@
 - 1:10 负 → ITERATE（只 FAIL「赛果」）；1:0 胜 → ITERATE（FAIL 罚单/门将越线）；
 - 0:1、0:3、0:2 负 → ROLLBACK（FAIL 3–6 项）。
 → **单场 eval 的 ROLLBACK 噪声敏感**，不能单独用于上线/回滚；官方 A/B 必须 ≥2 场 treatment、按「多场中位 + 任一场失球 ≥4 硬闸门」判。kick 命中率/门将越线帧数与对手风格强相关（同版本 6 场 40–59%），只能同阶段比较。
+
+
+## v4.7b clean rebuild (2026-11-30, branch v47b)
+
+Old v4.7 candidate (`v47-spacekick.agent`, sha `69080d4a…`) was contaminated with
+`setplay:emergency_kick` (built on the v4.6b tree) → superseded by
+`build/candidates/v47b-spacekick.agent`, 863032 B,
+sha256 `dd1937eec688365f9a43506880320e65a2e4ddd303b15771c10cff230e6d411e`,
+single mechanism = space-kick only (details: `v47b-clean-spacekick.md` on branch v47b).
