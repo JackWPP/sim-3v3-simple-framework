@@ -37,3 +37,24 @@
 
 - 线上切代码需 champion 登录态（`/tmp/.champ_token`），当前已丢失且默认 profile/copied profile 均无 token → **需用户重新登录**；拿到 token 后 1 条命令即可 `online_submit.py` 上传新包并 set_default。
 - 官方 SWISS 比赛免费，适合作为 P0/P1 补丁的验证场；预注册回滚：连 2 场 ≥2 策略罚单或 0 进球失 ≥6 球 → 回滚 v4.5b。
+
+## 5. 登录后的 2 条命令 runbook（30 秒切代码）
+
+```bash
+# 1) 从已登录的 Chrome 取 token（Chrome 已用 /home/xgx/champ-profile + CDP 9222 打开）
+python3 tools/champ_token.py
+
+# 2) 上传预注册候选并设为默认（v5.0-final2, 866437B, sha 172da34d…）
+python3 tools/online_submit.py build/candidates/v5.0-final2-172da34d.agent \
+    --display-name com.example.lqinternalmatch-v5.0
+```
+
+回滚（线上下滑时）：
+
+```bash
+python3 tools/online_submit.py build/candidates/v4.5b-6fb30100.agent \
+    --display-name com.example.lqinternalmatch-v4.5b-rollback
+```
+
+官方 SWISS 不消耗 credits；每次切默认代码后，用公开 API 复盘下一轮（无需登录）：
+`GET https://api.booster.tech/api/v1/competition/matches?player_id=e60b5555-ca10-4ffc-a099-6bf925822fd2&source=OFFICIAL&ordering=-created_at`
