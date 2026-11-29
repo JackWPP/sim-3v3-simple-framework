@@ -127,3 +127,7 @@ single mechanism = space-kick only (details: `v47b-clean-spacekick.md` on branch
 - 每场新官方赛由 watcher 自动产出 A/B 报告（新增「触球 / retained% / lost%」列与「触球后果」小节）、5 段复盘、rating 快照。
 - 判定口径预注册不变；触球后果为附加观察（v4.18 主指标目标：retained ≥5%、lost ≤25%）。
 - 操作清单与 30 秒检查流程见 `docs/kb/reviews/treatment-readout-template.md`。
+
+## §12 离线基线总表
+- 三候选的离线证据、上线判据、回滚条件已统一登记：`docs/kb/reviews/candidate-offline-baselines.md`。
+- v4.18 判据新增「strict 落点评估不劣于基线」；v4.11/v4.7b 判据同步 written down，比赛恢复后按表执行。
