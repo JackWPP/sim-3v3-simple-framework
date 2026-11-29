@@ -33,6 +33,12 @@ nohup setsid python3 -u tools/official_round_watch.py \
 - `docs/kb/reviews/official-ab-v46.md`（AB 判定 KEEP/ITERATE/ROLLBACK）
 - `/tmp/concede-<uuid8>.json`、`/tmp/decision_audit-<uuid8>.json`
 
+## 1.5 已预上传（比赛日 0 等待）
+两个候选已用 `ship_now.py --no-default` 预上传并校验（平台 code 列表可查）：
+- version 52 = `com.example.lqinternalmatch-v4.7b-STAGE`，sha `dd1937ee…`，863032B
+- version 53 = `com.example.lqinternalmatch-v4.11-STAGE`，sha `a198fb82…`，863779B
+线上默认仍是 v4.6(ver50)。比赛日仍用 runbook §2 的 `ship_now.py` 一条命令上传并设为默认（约 10s，已验证两次）。
+
 ## 2. 赛后 15 分钟：按 §1 建议执行（每轮只上一个候选）
 | 判定 | 结论 | 命令 |
 |---|---|---|

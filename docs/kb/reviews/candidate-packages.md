@@ -52,3 +52,8 @@ Old v4.7 candidate (`v47-spacekick.agent`, sha `69080d4a…`) was contaminated w
 `build/candidates/v47b-spacekick.agent`, 863032 B,
 sha256 `dd1937eec688365f9a43506880320e65a2e4ddd303b15771c10cff230e6d411e`,
 single mechanism = space-kick only (details: `v47b-clean-spacekick.md` on branch v47b).
+
+## 4. 预上传状态（离线验证 ship 管线）
+- ver52 `com.example.lqinternalmatch-v4.7b-STAGE`（v4.7b clean，sha dd1937ee…，863032B）
+- ver53 `com.example.lqinternalmatch-v4.11-STAGE`（v4.11 counterpress，sha a198fb82…，863779B）
+- 线上默认 ver50 v4.6（a40ae045…）；v4.5b(ver48) 竞技场 19 场 14W2D3L（win_rate 0.7368）可作回滚/控制组参照。
