@@ -29,3 +29,12 @@
 git switch v416   # RETENTION_* 参数在此分支
 python3 tools/retention_landing_eval.py
 ```
+
+## 前场静态分支扩展评估（未采纳）
+把 retention 扫描扩展到前场静态推进（v4.6 固定 +2.2m push）后，符合条件样本仅 20 次（6 场合计），
+winnable 25.0%→35.0%（+10pp，仅多 2 个样本，且 13/20 来自 1:10 那场）→ **证据不足，不单独做候选**；
+等官方赛恢复后用真实 retained_per_touch 再决定。
+
+## 爆炸半径
+同一官方回放上 v4.6 vs v4.18：kick 命令帧数一致（无冻结），方向变化 15.3%/28.4%、力度变化 18.9%/30.3%
+→ v4.18 确有行为变化（不同于 v4.9 的 no-op），必须线上 A/B 判定。详见 `v418-blast-radius.md`。
