@@ -79,3 +79,11 @@ single mechanism = space-kick only (details: `v47b-clean-spacekick.md` on branch
   `docs/kb/reviews/kick-power-calibration.md`）。
 - 行动项：v4.7b 的 pass 半径上限由 5.5m 收敛到 3.0m（或对 >3m 落点改用 ≥6 power 并接受误差）；
   v4.13 的 r≤3.2 映射可用、r=4.2 略偏低。**待 v4.6 官方比赛数据回来后再决定是否重建候选包**。
+
+## 6. 触球代价审计后的优先级修订（round 58）
+- 数据（6 场 193 次我方触球）：`lost`（下一脚被对方接管）占 33%，其中 29% 在 12s 内被推进到我方三区、贡献 13/19 个「12s 内丢球」窗口；
+  `gave_restart:throw_in` 只占 4% 威胁、0 进球；出到对方半场的 38 次完全无害；`retained` 仅 2/193。
+- → 决策树第 3 闸门（领土）之后，**B 类（开放式丢球）优先于 A 类（自家重启被断）**：
+  推荐顺序改为 `v4.11（反抢/降 lost）> v4.7b（A 类专项，仅当该场 A 类≥1 时）> v4.13（retention）`；
+  射门质量（出底线的 `dead`）作为下一轮分析项。
+- 新增验收指标：`lost_per_touch`（我方触球中被对方下一脚接管占比，基线 33%，目标 <25%）。
