@@ -244,3 +244,24 @@ retention@1.5s 仍 ≤ 55%（基线 54.7%），或 v4.6 仍出现「定位球第
 - 结论：v5.0-final2 在官方赛对手与场景下不会因异常冻结；作为「v4.6/v4.7 都未通过验收」时的
   第三级备选（version 49 已在平台，`is_default=false`）。正式切换仍需 ≥2 场 A/B 证据，
   当前官方每轮间隔数小时，SWISS 结束前不轻易跳大版本。
+
+## §15 v4.8 候选：前场推进/解围/射门按审计数据调参（未上线）
+
+**依据**：`docs/kb/reviews/official-attack-audit.md`（6 场官方归档、193 次我方触球）：
+- 4s 内我方再触球 = **0/193**；射门代理仅 14/193 = 7.2%，距门中位 **7.74m**，14 次里 8 次直接出界；
+- 我方三区解围 79 次触球里 31 次直接出界、48 次被断（中场丢球 57/74）；
+- 对比 top playbook：5s 过中线 76–100% vs 我们 26%。
+
+**改动（分支 v48，基线 = v4.7 + 审计调参，共 6 个参数 + 1 处方向）**
+| 项 | 旧 | 新 | 理由 |
+|---|---|---|---|
+| `FRONT_PUSH_POWER` | 7.0 | 4.6 | 7.0 的推进实际是长传，球落点即被对手拿到 |
+| `PROGRESS_AHEAD_M` | 3.0 | 2.4 | 推进目标缩短，让触球后同队有机会再触到 |
+| `KICK_POWER_DRIBBLE` | 4.2 | 3.8 | 同上 |
+| `FRONT_SHOOT_RANGE_M` | 6.5 | 5.5 | 6.5m 外起脚命中率低且多数出界 |
+| `FRONT_SHOT_POWER` | 9.0 | 8.0 | 降低过冲（官方赛 14 次射门代理 8 次出界） |
+| 己方三区解围方向 | (0, ±(half_w−1.2)) 中场中路 | (half_l−2.2, ±(half_w−1.2)) 前场边路 | 原解围把球送到中场正中=送二点 |
+
+**门禁**：py_compile / check_names CHECK_OK / static_check STATIC_CHECK_OK；`tools/decision_tests.py` **13/13 PASS**（新增 3 项：前场推 power∈[3,5]、5.5m 外不射、解围朝前场边路）；4 场官方回放 replay 门禁（890adfc4/79ed9bb6/9f2616b3 away、1cdb70c3 home）PASS。
+**包**：`build/candidates/v48-attack.agent`，863793B，sha256 `dd994231ffed8a761d8bd733ec2db5ba391823f443cbdd847780c3b62cd35a64`。
+**上线门槛（预注册，避免同时引入变量）**：先让 v4.6 打 1–2 场官方赛；若进攻指标成立（我方触球后 4s retention 仍 ≤10%、shot proxy 距门中位 >7m、或 opp 三区触球出界率 >50%），再 ship v4.8（仍保留回滚 v4.5b 包）。

@@ -390,6 +390,54 @@ def test_v47_space_kick_not_into_own_goal() -> None:
     assert tx >= -6.9, f"kick target x={tx:.2f} points at/behind our goal line"
 
 
+
+def test_v48_front_push_is_soft() -> None:
+    """v4.8: front-third ball outside shot range must be pushed softly (<5)."""
+    poses = {1: (1.0, 0.0), 2: (-4.0, 2.0), 3: (-5.0, 0.0)}
+    players, backend = make_players(poses)
+    ctx = make_context(ball=(0.5, 0.0), teammates=poses, opponents={4: (-2.0, 3.0)}, game=playing_game())
+    for p in players:
+        p.context = ctx
+    attacker = players[0]
+    plan = attacker._coordinated_kick_plan()
+    assert plan is not None, "no kick plan"
+    direction, power = plan
+    assert attacker.action == "attack:front_push", attacker.action
+    assert 3.0 <= power <= 5.0, f"front push power out of range: {power}"
+
+
+def test_v48_no_wild_long_shot() -> None:
+    """v4.8: beyond 5.5 m we push instead of shooting (long shots went out)."""
+    poses = {1: (1.0, 0.0), 2: (-4.0, 2.0), 3: (-5.0, 0.0)}
+    players, backend = make_players(poses)
+    ctx = make_context(ball=(1.0, 0.0), teammates=poses, opponents={4: (-2.0, 3.0)}, game=playing_game())
+    for p in players:
+        p.context = ctx
+    attacker = players[0]
+    plan = attacker._coordinated_kick_plan()
+    assert plan is not None
+    assert attacker.action == "attack:front_push", attacker.action
+
+
+def test_v48_own_third_clear_goes_forward_wing() -> None:
+    """v4.8: own-third clear aims forward-wing (x=half_l-2.2, |y|=half_w-1.2)."""
+    poses = {1: (-4.0, 1.0), 2: (-2.0, -3.0), 3: (-5.0, 0.0)}
+    players, backend = make_players(poses)
+    half_l = ADULT_FIELD_DIMENSIONS.length / 2.0
+    half_w = ADULT_FIELD_DIMENSIONS.width / 2.0
+    ctx = make_context(ball=(-4.0, 1.0), teammates=poses, opponents={4: (3.0, 3.0)}, game=playing_game())
+    for p in players:
+        p.context = ctx
+    attacker = players[0]
+    plan = attacker._coordinated_kick_plan()
+    assert plan is not None
+    direction, power = plan
+    assert attacker.action == "attack:own_third_clear", attacker.action
+    expected = math.atan2((half_w - 1.2) - 1.0, (half_l - 2.2) - (-4.0))
+    diff = abs(math.atan2(math.sin(direction - expected), math.cos(direction - expected)))
+    assert diff < 1e-6, f"clear direction {direction:.3f} != forward-wing {expected:.3f}"
+
+
 def main() -> int:
     tests = [
         test_guard_line_recover,
@@ -402,6 +450,9 @@ def main() -> int:
         test_guard_clear_ball_near_goal,
         test_v47_space_kick_avoids_blocked_forward_lane,
         test_v47_space_kick_not_into_own_goal,
+        test_v48_front_push_is_soft,
+        test_v48_no_wild_long_shot,
+        test_v48_own_third_clear_goes_forward_wing,
     ]
     failed = 0
     for fn in tests:

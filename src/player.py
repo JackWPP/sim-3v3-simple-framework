@@ -328,7 +328,12 @@ class Player:
         if ball.x < OWN_THIRD_CLEAR_BALL_X:
             side = 1.0 if ball.y >= 0.0 else -1.0
             self.action = "attack:own_third_clear"
-            return angle_to(ball.x, ball.y, 0.0, side * (half_w - 1.2)), KICK_POWER_CLEAR
+            # v4.8:官方赛触球审计(own 三区 79 次触球 31 次直接出界/48 次被断)
+            # 显示解围瞄中场中路=送二点。改为朝前场边路空当(越过中线、贴边),
+            # 让球落在对方半场边线附近,而不是中场正中。
+            clear_x = half_l - 2.2
+            clear_y = side * (half_w - 1.2)
+            return angle_to(ball.x, ball.y, clear_x, clear_y), KICK_POWER_CLEAR
 
         # 己方半场被贴身逼抢:向前解围,别在门前横传。v2.12(P1): 落点改朝边线,
         # 避免解围从对方底线出界白送门球(第 7 场 2 次)或中路送二点。
