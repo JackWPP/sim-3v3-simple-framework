@@ -60,6 +60,7 @@ from src.main import (  # noqa: E402
     _act_our_kickoff,
     _act_our_set_play,
     _act_stopped,
+    _set_play_kick_plan,
     _space_kick_target,
 )
 from src.player import Player  # noqa: E402
@@ -350,6 +351,46 @@ def test_space_kick_never_backwards_into_box() -> None:
     assert abs(ty) <= 4.5 - 1.0 + 1e-6
 
 
+
+def test_set_play_uses_spacekick_when_no_mate() -> None:
+    """球在己方三区、没有安全队友可传时,第一脚必须走 space-kick(通道净空)。"""
+    ball = (-6.0, 2.0)
+    opps = {4: (-3.0, 1.0), 5: (-2.5, 2.6), 6: (-3.4, 3.8)}
+    mates = {2: (-5.7, 3.2), 3: (-6.6, 0.6)}   # both too close / bad lane -> no safe mate
+    ctx = make_context(now=30.0, ball=ball, teammates=mates, opponents=opps,
+                        game=playing_game(set_play=SetPlay.GOAL_KICK, kicking_team=OUR_TEAM))
+    direction, power = _set_play_kick_plan(ctx, SetPlay.GOAL_KICK, ctx.ball,
+                                           taker_id=1, active_ids={1, 2, 3})
+    tx = ball[0] + math.cos(direction) * 4.0
+    ty = ball[1] + math.sin(direction) * 4.0
+    clear = min(
+        math.hypot(ball[0] + (tx - ball[0]) * f - ox, ball[1] + (ty - ball[1]) * f - oy)
+        for f in (0.4, 0.7, 1.0) for ox, oy in opps.values()
+    )
+    assert clear >= 2.4, ("space kick lane should be clear", clear, direction, power)
+    assert 3.2 <= power <= 6.0, power
+
+
+def test_set_play_prefers_safe_mate_pass() -> None:
+    """有安全队友可传时,space-kick 不能被调用(避免把短传改成长踢)。"""
+    import src.main as M
+    ball = (-6.0, 2.0)
+    mates = {2: (-2.5, -3.5), 3: (-6.5, 3.5)}
+    opps = {4: (2.0, 0.0), 5: (3.0, 2.0), 6: (-3.0, 4.0)}
+    ctx = make_context(now=30.0, ball=ball, teammates=mates, opponents=opps,
+                        game=playing_game(set_play=SetPlay.THROW_IN, kicking_team=OUR_TEAM))
+    orig = M._space_kick_target
+    calls = []
+    M._space_kick_target = lambda *_a, **_k: calls.append(1) or orig(*_a, **_k)
+    try:
+        direction, power = _set_play_kick_plan(ctx, SetPlay.THROW_IN, ctx.ball,
+                                               taker_id=1, active_ids={1, 2, 3})
+    finally:
+        M._space_kick_target = orig
+    assert not calls, "space-kick must not hijack a safe mate pass"
+    assert 3.0 <= power <= 5.5, power
+    assert math.cos(direction) > 0.0, ("mate pass should go forward", direction)
+
 def _run_touch_frames(store, frames, poses):
     """Feed (t, ball_xy) frames through _update_touch_events."""
     players, _ = make_players(poses)
@@ -375,6 +416,8 @@ def main() -> int:
         test_guard_clear_ball_near_goal,
         test_space_kick_prefers_clear_lane,
         test_space_kick_never_backwards_into_box,
+        test_set_play_uses_spacekick_when_no_mate,
+        test_set_play_prefers_safe_mate_pass,
     ]
     failed = 0
     for fn in tests:

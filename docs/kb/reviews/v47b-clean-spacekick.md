@@ -67,3 +67,25 @@ compares the v4.6 fallback versus v4.7b on the **whole-lane clearance** metric:
   clearance, i.e. no functional regression).
 
 Report: `docs/kb/reviews/spacekick-offline-eval.md`.
+
+## Validation caveat discovered in round 43 (important)
+
+`tools/replay_playcheck.py` on the archived official matches replays our strategy against
+**historical robot poses**.  Instrumenting `_set_play_kick_plan` shows it is **never called**
+on those archives (our pre-v4.6 set-play approach put the taker outside the 2.2 m kick
+radius at the replayed frames), so:
+- the 4/4 replay gates prove "no crash / no freeze", **not** that this mechanism fires;
+- the complete-replay kick traces of v4.6 vs v4.7b are byte-identical (1859 kick lines each,
+  0 diffs), i.e. the mechanism's blast radius cannot be measured from replays.
+
+What we use instead for the decision layer (all green):
+- synthetic branch tests in `tools/decision_tests.py` (now **11/11 PASS**):
+  `test_set_play_uses_spacekick_when_no_mate` (own-third goal kick with no safe mate ->
+  chosen lane clearance >= 2.4 m, power 3.2–6.0) and
+  `test_set_play_prefers_safe_mate_pass` (when a safe mate exists, `_space_kick_target`
+  must **not** be called - sentinel assertion - and the pass still goes forward);
+- geometry evaluation over the 27 real own-third restart layouts (previous section).
+
+Ship decision still uses the official-match outcome: A-class concessions go to zero and
+restart retention >= 55% over >= 2 matches -> keep; roll back on >= 4 conceded or >= 2
+strategy penalties in any single match.
