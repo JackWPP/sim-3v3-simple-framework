@@ -41,3 +41,8 @@
 
 ## 防守射门线（round 73）
 - `tools/shot_lane_audit.py`（release 口径）已接入 watcher 复盘（每场自动一段）；9 个可匹配丢球 corridor≤0.8 仅 1/9，但球位集中在门口混战 → v4.21 属几何性改进，仍排最后、须线上 2 场验证。
+
+## 2026-11-30T00:11Z 默认切换（round 74）
+- 平台 SWISS 全平台 pending >10h + credits=0 → 等 v4.6 data point 无意义；按用户授权把默认切到离线证据最强的 **v4.18 (ver57, sha 29b0b2cb)**。
+- 回滚包 ver50 v4.6 / ver48 v4.5b；watcher+守护已对齐（lanes/AB auto/auto-rollback）。
+- 细节见 `docs/kb/reviews/default-switch-v418.md`。

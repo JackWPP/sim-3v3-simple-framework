@@ -3,8 +3,8 @@
 # 用法: nohup setsid tools/watchdog_round_watch.sh >/tmp/watchdog.log 2>&1 &
 # 截止时间默认 2026-11-30T13:00:00+08:00（第 5 轮结束+缓冲）。
 set -u
-DEADLINE="${WATCHDOG_DEADLINE:-2026-11-30T13:00:00+08:00}"
-LOG="/tmp/round_watch6.out"
+DEADLINE="${WATCHDOG_DEADLINE:-2026-12-02T23:59:00+08:00}"
+LOG="/tmp/round_watch7.out"
 cd /home/xgx/wpp1/sim-3v3-simple-framework || exit 1
 echo "[watchdog] start $(date '+%F %T') deadline=$DEADLINE"
 while :; do
@@ -17,12 +17,12 @@ while :; do
   if ! pgrep -f "official_round_watch.py --minutes" >/dev/null 2>&1; then
     echo "[watchdog] watcher missing -> restart $(date '+%F %T')"
     nohup setsid python3 -u tools/official_round_watch.py \
-      --minutes 400 --interval 60 \
+      --minutes 900 --interval 60 \
       --ab-baseline docs/kb/reviews/official-baseline-metrics.json \
       --ab-since auto \
-      --ab-out docs/kb/reviews/official-ab-v46.md \
-      --rollback-agent build/candidates/v4.5b-6fb30100.agent \
-      --rollback-name com.example.lqinternalmatch-v4.5b-rollback \
+      --ab-out docs/kb/reviews/official-ab-v418.md \
+      --rollback-agent build/candidates/v46-final.agent \
+      --rollback-name com.example.lqinternalmatch-v4.6-rollback \
       >> "$LOG" 2>&1 &
   fi
   sleep 60
