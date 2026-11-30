@@ -185,7 +185,7 @@ SUPPORT_MIN_BALL_DIST_M = 3.2  # 支援点距球至少这么远(避免 M-05 无�
 SUPPORT_MIN_MATE_DIST_M = 2.0  # 与 primary 至少这么远(避免挤在一起)
 DEFEND_SUPPORT_DIST_M = 3.0    # 防守时退到球→己方门连线上该距离
 SUPPORT_DEF_MIN_X = -5.2       # 防守支援的最深 x(不要挤进门将区)
-SUPPORT_DEF_LATERAL_M = 1.5    # 防守支援的横向偏移
+SUPPORT_DEF_LATERAL_M = 0.35   # v4.21: 1.5->0.35, 防守支援站到射门线上而不是主动让开
 
 
 # 我方定位球：主罚距球小于该距离开始踢。
