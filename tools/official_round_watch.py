@@ -152,6 +152,29 @@ def apply_rollback(rollback_agent: str, rollback_name: str) -> bool:
 
 
 
+def _lane_section(uuid: str, out_dir: str) -> str:
+    """New-match defensive shot-lane snapshot (isolated temp dir with symlinks)."""
+    import tempfile, shutil
+    tmp = os.path.join(tempfile.gettempdir(), "shotlane_tmp")
+    try:
+        if os.path.isdir(tmp):
+            shutil.rmtree(tmp)
+        os.makedirs(tmp)
+        for name in (uuid + ".json", uuid + "-manifest.json"):
+            src = os.path.join(out_dir, name)
+            if os.path.exists(src):
+                os.symlink(src, os.path.join(tmp, name))
+        seg = os.path.join(out_dir, uuid + "-segments")
+        if os.path.isdir(seg):
+            os.symlink(seg, os.path.join(tmp, uuid + "-segments"))
+        r = subprocess.run([sys.executable, "tools/shot_lane_audit.py", "--dir", tmp,
+                            "--json-out", f"/tmp/shotlane-{uuid[:8]}.json"],
+                           check=False, capture_output=True, text=True, timeout=300)
+        return "## 防守射门线（shot-lane）\n\n```\n" + ((r.stdout or "") + (r.stderr or ""))[-3000:] + "\n```"
+    except Exception as exc:  # noqa: BLE001
+        return "## 防守射门线（shot-lane）\n\n失败: %s" % exc
+
+
 def _run_review(uuid: str, out_dir: str, since: str = "", ab_out: str = "") -> str:
     """Run eval_candidate + decision_audit for a new match; return a markdown path."""
     import datetime as _dt
@@ -194,6 +217,10 @@ def _run_review(uuid: str, out_dir: str, since: str = "", ab_out: str = "") -> s
         parts.append("## next-version recommendation\n\n```\n" + (r.stdout or "")[-3000:] + "\n```")
     except Exception as exc:  # noqa: BLE001
         parts.append("decide_next_version failed: %s" % exc)
+    try:
+        parts.append(_lane_section(uuid, out_dir))
+    except Exception as exc:  # noqa: BLE001
+        parts.append("shot_lane failed: %s" % exc)
     try:
         r = subprocess.run([sys.executable, "tools/rating_log.py"], check=False,
                            capture_output=True, text=True, timeout=180)

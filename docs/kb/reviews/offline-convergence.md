@@ -38,3 +38,6 @@
 - 证据：shot-lane 审计 9 个丢球仅 1/9 有非门将在 0.8m 走廊内、最近防守者距球中位 1.49m；合成测试 corridor=0.42m 且 dist_ball=3.13m。
 - 包：`build/candidates/v421-support-block.agent` sha256 `d3cc6d86…`（862,392B）；4 场官方回放门禁 4/4 PASS。
 - 队列更新：**v4.18 → v4.11 → v4.7b → v4.21**（每个一轮、2 场 treatment）。
+
+## 防守射门线（round 73）
+- `tools/shot_lane_audit.py`（release 口径）已接入 watcher 复盘（每场自动一段）；9 个可匹配丢球 corridor≤0.8 仅 1/9，但球位集中在门口混战 → v4.21 属几何性改进，仍排最后、须线上 2 场验证。
