@@ -32,3 +32,9 @@
 5. `python3 tools/ship_now.py build/candidates/v418-retain-control.agent --display-name com.example.lqinternalmatch-v4.18`（或队列下一个）；
 6. ship 后 `matchday_check.py --quick` 复核 + watcher 用 `--ab-since auto` 重启；
 7. 记录 `docs/kb/online-matches/records.md` 一行。
+
+## v4.21-clean（新增候选，2026-11-30 round 72）
+- 机制：`SUPPORT_DEF_LATERAL_M 1.5→0.35`，防守支援从「主动让开」改为「站上球→门射门线」。
+- 证据：shot-lane 审计 9 个丢球仅 1/9 有非门将在 0.8m 走廊内、最近防守者距球中位 1.49m；合成测试 corridor=0.42m 且 dist_ball=3.13m。
+- 包：`build/candidates/v421-support-block.agent` sha256 `d3cc6d86…`（862,392B）；4 场官方回放门禁 4/4 PASS。
+- 队列更新：**v4.18 → v4.11 → v4.7b → v4.21**（每个一轮、2 场 treatment）。
